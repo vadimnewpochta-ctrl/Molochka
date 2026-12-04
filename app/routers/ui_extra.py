@@ -439,3 +439,161 @@ async def ui_profile_notifications_test(request: Request, db: AsyncSession = Dep
     if ok:
         return _back("/ui/profile/notifications", ok="Тестовое письмо отправлено на " + row.email)
     return _back("/ui/profile/notifications", err="Не удалось отправить письмо. Проверьте настройки SMTP на сервере")
+
+
+# ---------- Заявки на доступ (администратор) ----------
+def _suggest_login(email: str) -> str:
+    base = "".join(ch for ch in email.split("@")[0].lower() if ch.isalnum() or ch in "._-")
+    return (base or "user")[:32]
+
+
+def _generate_password(length: int = 12) -> str:
+    import secrets
+    import string
+
+    alphabet = string.ascii_letters + string.digits
+    while True:
+        value = "".join(secrets.choice(alphabet) for _ in range(length))
+        if any(ch.isdigit() for ch in value) and any(ch.isalpha() for ch in value):
+            return value
+
+
+@extra_router.get("/requests", response_class=HTMLResponse, name="ui_requests")
+async def ui_requests(request: Request, db: AsyncSession = Depends(get_db), user: OptionalUser = None):
+    if user is None:
+        return _login_redirect()
+    from app.models import RegistrationRequest
+
+    rows = list((await db.scalars(
+        select(RegistrationRequest).order_by(
+            RegistrationRequest.status.desc(), RegistrationRequest.created_at.desc()
+        ).limit(200)
+    )).all())
+    pending = [row for row in rows if row.status == "pending"]
+    history = [row for row in rows if row.status != "pending"]
+    from app.models.enums import UserRole
+
+    roles = [(role.value, role.value) for role in UserRole if role.value != UserRole.admin.value]
+    ctx = await _ctx(request, db, user, active_page="requests", pending=pending,
+                     history=history, roles=roles,
+                     suggestions={row.id: _suggest_login(row.email) for row in pending})
+    return _page(request, "requests.html", ctx)
+
+
+@extra_router.post("/requests/{request_id}/approve", name="ui_request_approve")
+async def ui_request_approve(request: Request, request_id: int, db: AsyncSession = Depends(get_db),
+                             user: OptionalUser = None, login: str = Form(""),
+                             password: str = Form(""), role: str = Form("receiver"),
+                             comment: str = Form("")):
+    if user is None:
+        return _login_redirect()
+    import uuid
+    from datetime import timezone as _tz
+
+    from app.audit import write_audit
+    from app.models import RegistrationRequest, User, UserNotification
+    from app.models.enums import UserRole
+    from app.reports.render import render_document_pdf
+    from app.security import hash_password
+    from app.services import notify as notify_service
+
+    row = await db.get(RegistrationRequest, request_id)
+    if row is None or row.status != "pending":
+        return _back("/ui/requests", err="Заявка не найдена или уже обработана")
+
+    login_value = (login.strip() or _suggest_login(row.email)).lower()
+    if await db.scalar(select(User).where(User.login == login_value)) is not None:
+        return _back("/ui/requests", err=f"Логин «{login_value}» уже занят — укажите другой")
+
+    role_value = role if role in {item.value for item in UserRole if item.value != UserRole.admin.value} \
+        else UserRole.receiver.value
+    password_value = password.strip() or _generate_password()
+    if len(password_value) < 8:
+        return _back("/ui/requests", err="Пароль должен быть не короче 8 символов")
+
+    account = User(
+        login=login_value, password_hash=hash_password(password_value),
+        full_name=row.full_name, role=role_value, is_active=True,
+    )
+    db.add(account)
+    await db.flush()
+
+    row.status = "approved"
+    row.processed_at = datetime.now(_tz.utc)
+    row.processed_by = user.id
+    row.user_id = account.id
+    row.admin_comment = comment.strip() or None
+    db.add(UserNotification(
+        user_id=account.id, email=row.email,
+        events={"discrepancies": True, "returns": True, "integrations": True,
+                "stuck": True, "quality": False, "debts": False, "shifts": False},
+        is_active=True,
+    ))
+    await db.flush()
+
+    await write_audit(db, user=user, action="user.request_approved", entity_type="registration_requests",
+                      entity_id=row.id, new_value={"login": login_value, "role": role_value,
+                                                   "email": row.email}, ip_address=_client_ip(request))
+
+    pdf = None
+    try:
+        pdf = render_document_pdf(
+            "Доступ к системе «Учёт поставок сырья»",
+            [f"ФИО: {row.full_name}", f"Должность: {row.position}",
+             f"Адрес входа: {request.base_url}ui"],
+            [["Логин", login_value], ["Пароль", password_value],
+             ["Роль", role_value], ["Почта", row.email]],
+            signatures=[],
+        )
+    except Exception:  # noqa: BLE001
+        pdf = None
+
+    text = (f"Вам создан доступ к системе «Учёт поставок сырья».\n"
+            f"Логин: {login_value}\nПароль: {password_value}\n"
+            f"Адрес: {request.base_url}ui\n"
+            "Рекомендуется сменить пароль после первого входа.")
+    if pdf:
+        sent = await notify_service.send_file_email(
+            row.email, "Доступ к системе «Учёт поставок сырья»", text,
+            "credentials.pdf", pdf, subtype="pdf",
+        )
+    else:
+        sent = await notify_service.send_email(
+            row.email, "Доступ к системе «Учёт поставок сырья»", text)
+    return _back("/ui/requests", ok=(
+        f"Создан пользователь {login_value} ({role_value}). "
+        + ("Данные отправлены на " + row.email if sent else "Но письмо отправить не удалось — передайте данные вручную")
+    ))
+
+
+@extra_router.post("/requests/{request_id}/reject", name="ui_request_reject")
+async def ui_request_reject(request: Request, request_id: int, db: AsyncSession = Depends(get_db),
+                            user: OptionalUser = None, comment: str = Form("")):
+    if user is None:
+        return _login_redirect()
+    from datetime import timezone as _tz
+
+    from app.audit import write_audit
+    from app.models import RegistrationRequest
+    from app.services import notify as notify_service
+
+    row = await db.get(RegistrationRequest, request_id)
+    if row is None or row.status != "pending":
+        return _back("/ui/requests", err="Заявка не найдена или уже обработана")
+    row.status = "rejected"
+    row.processed_at = datetime.now(_tz.utc)
+    row.processed_by = user.id
+    row.admin_comment = comment.strip() or None
+    await db.flush()
+    await write_audit(db, user=user, action="user.request_rejected", entity_type="registration_requests",
+                      entity_id=row.id, new_value={"email": row.email, "comment": row.admin_comment},
+                      ip_address=_client_ip(request))
+    try:
+        await notify_service.send_email(
+            row.email, "Заявка на доступ отклонена",
+            "Ваша заявка на доступ к системе «Учёт поставок сырья» отклонена."
+            + (f"\nПричина: {row.admin_comment}" if row.admin_comment else ""),
+        )
+    except Exception:  # noqa: BLE001
+        pass
+    return _back("/ui/requests", ok="Заявка отклонена")

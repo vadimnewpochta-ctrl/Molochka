@@ -52,6 +52,7 @@ from app.security import (
     check_login_rate_limit,
     create_access_token,
     decode_token,
+    has_permission,
     issue_csrf_token,
     register_login_failure,
     register_login_success,
@@ -1719,3 +1720,76 @@ async def ui_reset_password_submit(request: Request, db: AsyncSession = Depends(
     await write_audit(db, user=user, action="auth.password_reset", entity_type="users",
                       entity_id=user.id, new_value={"via": "email"}, ip_address=_client_ip(request))
     return RedirectResponse("/ui/login?ok=Пароль+изменён.+Войдите+с+новым+паролем", status_code=303)
+
+
+# ---------- Заявка на доступ ----------
+@router.get("/request-access", response_class=HTMLResponse, name="ui_request_access")
+async def ui_request_access(request: Request):
+    return _page(request, "request_access.html",
+                 {"theme": _theme_from_cookie(request),
+                  "csrf_token": request.cookies.get(CSRF_COOKIE, "")})
+
+
+@router.post("/request-access", name="ui_request_access_submit")
+async def ui_request_access_submit(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    full_name: str = Form(...),
+    position: str = Form(...),
+    email: str = Form(...),
+    phone: str = Form(""),
+    desired_role: str = Form("receiver"),
+    note: str = Form(""),
+):
+    from app.models import RegistrationRequest, UserRole
+
+    ip = _client_ip(request)
+    try:
+        check_login_rate_limit(ip)
+    except Exception:  # noqa: BLE001
+        return _page(request, "request_access.html",
+                     {"theme": _theme_from_cookie(request),
+                      "csrf_token": request.cookies.get(CSRF_COOKIE, ""),
+                      "error": "Слишком много заявок. Попробуйте через 5 минут."}, status_code=429)
+
+    full_name = full_name.strip()
+    position = position.strip()
+    email = email.strip().lower()
+    note = note.strip()
+    if len(full_name) < 3 or len(position) < 2 or "@" not in email or "." not in email.split("@")[-1]:
+        return _page(request, "request_access.html",
+                     {"theme": _theme_from_cookie(request),
+                      "csrf_token": request.cookies.get(CSRF_COOKIE, ""),
+                      "error": "Заполните ФИО, должность и корректную почту"}, status_code=400)
+
+    allowed_roles = {role.value for role in UserRole if role.value != UserRole.admin.value}
+    if desired_role not in allowed_roles:
+        desired_role = UserRole.receiver.value
+
+    exists = await db.scalar(
+        select(RegistrationRequest).where(
+            RegistrationRequest.email == email, RegistrationRequest.status == "pending"
+        )
+    )
+    if exists is None:
+        db.add(RegistrationRequest(
+            full_name=full_name[:255], position=position[:255], email=email[:255],
+            phone=phone.strip()[:64] or None, desired_role=desired_role, note=note or None,
+            status="pending",
+        ))
+        await db.flush()
+
+        from app.services import notify as notify_service
+
+        await notify_service.notify(
+            "Новая заявка на доступ",
+            f"ФИО: {full_name}\nДолжность: {position}\nПочта: {email}\n"
+            f"Желаемая роль: {desired_role}\nРассмотреть: /ui/requests",
+            event="requests",
+        )
+
+    return _page(request, "request_access.html",
+                 {"theme": _theme_from_cookie(request),
+                  "csrf_token": request.cookies.get(CSRF_COOKIE, ""),
+                  "sent": True,
+                  "message": "Заявка отправлена. Администратор рассмотрит её и пришлёт данные для входа на указанную почту."})

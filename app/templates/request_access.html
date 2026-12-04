@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru" data-theme="{{ theme|default('light') }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Заявка на доступ · Учёт поставок сырья</title>
+    <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+    <link href="/static/vendor/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="/static/css/app.css" rel="stylesheet">
+    <link href="/static/css/theme.css" rel="stylesheet">
+</head>
+<body>
+<main class="container" style="max-width:560px;padding-top:8vh">
+    <div class="card">
+        <div class="card-body">
+            <h1 style="font-family:Georgia,serif;font-size:26px;margin-bottom:6px">Заявка на доступ</h1>
+            <p class="tiny muted" style="margin-bottom:18px">Заполните данные — администратор создаст учётную
+                запись и пришлёт логин и пароль на вашу почту.</p>
+
+            {% if sent %}
+            <div class="alert alert-info" style="margin-bottom:14px">
+                <i class="bi bi-envelope-check"></i><div>{{ message }}</div>
+            </div>
+            <a class="btn btn-secondary btn-block" href="/ui/login">Вернуться к входу</a>
+            {% else %}
+            {% if error %}<div class="alert alert-danger" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+            <form method="post" action="/ui/request-access">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label class="field">
+                    <span class="field-label">ФИО</span>
+                    <input class="input" type="text" name="full_name" required minlength="3"
+                           placeholder="Иванов Иван Иванович" autocomplete="name">
+                </label>
+                <label class="field">
+                    <span class="field-label">Должность</span>
+                    <input class="input" type="text" name="position" required minlength="2"
+                           placeholder="Приёмщик сырья" autocomplete="organization-title">
+                </label>
+                <label class="field">
+                    <span class="field-label">Электронная почта</span>
+                    <input class="input" type="email" name="email" required
+                           placeholder="ivanov@company.by" autocomplete="email">
+                    <span class="hint">На неё придут логин и пароль.</span>
+                </label>
+                <label class="field">
+                    <span class="field-label">Телефон (необязательно)</span>
+                    <input class="input" type="tel" name="phone" placeholder="+375 29 000-00-00">
+                </label>
+                <label class="field">
+                    <span class="field-label">Кем работаете в системе</span>
+                    <select class="input" name="desired_role">
+                        <option value="receiver">Приёмщик сырья</option>
+                        <option value="lab">Лаборант</option>
+                        <option value="economist">Экономист</option>
+                        <option value="accountant">Бухгалтер</option>
+                        <option value="manager">Руководитель (просмотр отчётов)</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span class="field-label">Комментарий (необязательно)</span>
+                    <textarea class="input" name="note" rows="2" placeholder="Смена, участок, кто направил"></textarea>
+                </label>
+                <div class="form-actions" style="margin-top:14px">
+                    <button class="btn btn-primary" type="submit"><i class="bi bi-send"></i>Отправить заявку</button>
+                    <a class="btn btn-ghost" href="/ui/login">Вход</a>
+                </div>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</main>
+</body>
+</html>

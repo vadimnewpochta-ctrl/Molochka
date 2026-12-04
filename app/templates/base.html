@@ -87,6 +87,7 @@
                 {{ nav('/ui/backups', 'archive', 'Резервные копии', None, 'users:write') }}
                 {{ nav('/ui/system', 'heart-pulse', 'Состояние системы', None, 'users:write') }}
                 {{ nav('/ui/sessions', 'person-badge', 'Сессии и входы', None, 'users:write') }}
+                {{ nav('/ui/requests', 'inbox', 'Заявки на доступ', pending_requests or None, 'users:write') }}
                 {{ nav('/ui/import', 'upload', 'Импорт Excel', None, 'suppliers:read') }}
             </div>
         </div>

@@ -17,6 +17,7 @@ from app.models.integration import IntegrationLog
 from app.models.planning import IntakePlan
 from app.models.notifications import UserNotification
 from app.models.password_reset import PasswordReset
+from app.models.registration import RegistrationRequest
 from app.models.session import LoginEvent, UserSession
 from app.models.shift import Shift
 from app.models.production import ProductBatch, RawBatchProductBatch
@@ -40,6 +41,7 @@ __all__ = [
     "UserSession",
     "UserNotification",
     "PasswordReset",
+    "RegistrationRequest",
     "ProductBatch",
     "RawBatchProductBatch",
     "QualityNorms",

@@ -134,7 +134,10 @@
                            placeholder="000000" autocomplete="one-time-code"
                            {% if need_totp %}required autofocus{% endif %}>
                 </div>
-                <a class="tiny muted" href="/ui/forgot-password" style="display:block;text-align:right;margin-bottom:8px">Забыли пароль?</a>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                    <a class="tiny muted" href="/ui/request-access">Нет доступа? Оставить заявку</a>
+                    <a class="tiny muted" href="/ui/forgot-password">Забыли пароль?</a>
+                </div>
                 <button class="btn btn-primary btn-block" type="submit">
                     <i class="bi bi-box-arrow-in-right"></i>Войти
                 </button>

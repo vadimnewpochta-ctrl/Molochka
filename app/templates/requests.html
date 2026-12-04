@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Заявки на доступ{% endblock %}
+{% block heading %}Заявки на доступ{% endblock %}
+{% block subtitle %}Пользователи оставляют заявку — вы создаёте доступ и отправляете логин с паролем на почту{% endblock %}
+
+{% block content %}
+{% if pending %}
+<div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h3><i class="bi bi-inbox"></i>Ожидают решения</h3>
+        <span class="hint card-actions">{{ pending|length }}</span></div>
+    <div class="card-body" style="display:grid;gap:14px">
+        {% for req in pending %}
+        <div style="border:1px solid var(--line-2);border-radius:10px;padding:14px">
+            <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap">
+                <div>
+                    <div class="strong">{{ req.full_name }}</div>
+                    <div class="tiny muted">{{ req.position }} · {{ req.email }}
+                        {% if req.phone %} · {{ req.phone }}{% endif %}</div>
+                    <div class="tiny muted">Заявка от {{ req.created_at|dt }} · желаемая роль: {{ req.desired_role }}</div>
+                    {% if req.note %}<div class="tiny" style="margin-top:4px">«{{ req.note }}»</div>{% endif %}
+                </div>
+                <div class="tiny muted">№{{ req.id }}</div>
+            </div>
+
+            <div class="grid-2" style="gap:16px;margin-top:12px;align-items:start">
+                <form method="post" action="/ui/requests/{{ req.id }}/approve">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="grid-2" style="gap:8px">
+                        <label class="field" style="margin:0">
+                            <span class="field-label">Логин</span>
+                            <input class="input" type="text" name="login"
+                                   value="{{ suggestions.get(req.id, '') }}" required>
+                        </label>
+                        <label class="field" style="margin:0">
+                            <span class="field-label">Пароль (пусто — сгенерировать)</span>
+                            <input class="input" type="text" name="password" placeholder="автоматически">
+                        </label>
+                    </div>
+                    <label class="field" style="margin:8px 0 0">
+                        <span class="field-label">Роль</span>
+                        <select class="input" name="role">
+                            {% for value, label in roles %}
+                            <option value="{{ value }}" {% if value == req.desired_role %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="field" style="margin:8px 0 0">
+                        <span class="field-label">Комментарий (необязательно)</span>
+                        <input class="input" type="text" name="comment">
+                    </label>
+                    <button class="btn btn-primary" type="submit" style="margin-top:10px">
+                        <i class="bi bi-check2-circle"></i>Создать доступ и отправить на почту
+                    </button>
+                </form>
+
+                <form method="post" action="/ui/requests/{{ req.id }}/reject">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label class="field" style="margin:0">
+                        <span class="field-label">Причина отказа</span>
+                        <input class="input" type="text" name="comment" placeholder="например, нет такой должности">
+                    </label>
+                    <button class="btn btn-danger-ghost" type="submit" style="margin-top:10px"
+                            onclick="return confirm('Отклонить заявку?')">
+                        <i class="bi bi-x-circle"></i>Отклонить
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% else %}
+<div class="card" style="margin-bottom:16px">
+    <div class="card-body"><div class="empty"><i class="bi bi-inbox"></i>
+        <p>Новых заявок нет</p></div></div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-head"><h3><i class="bi bi-clock-history"></i>История</h3></div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th>ФИО</th><th>Должность</th><th>Почта</th><th>Роль</th>
+                <th>Статус</th><th>Обработана</th><th>Комментарий</th></tr></thead>
+            <tbody>
+            {% for req in history %}
+            <tr>
+                <td class="strong">{{ req.full_name }}</td>
+                <td class="tiny muted">{{ req.position }}</td>
+                <td class="mono tiny">{{ req.email }}</td>
+                <td class="tiny">{{ req.desired_role }}</td>
+                <td>
+                    {% if req.status == 'approved' %}<span class="tag st-success">одобрена</span>
+                    {% else %}<span class="tag st-returned">отклонена</span>{% endif %}
+                </td>
+                <td class="tiny muted">{{ req.processed_at|dt }}</td>
+                <td class="tiny muted">{{ req.admin_comment or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7"><div class="empty"><i class="bi bi-file-text"></i><p>История пуста</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
