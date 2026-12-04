@@ -560,10 +560,19 @@ async def ui_request_approve(request: Request, request_id: int, db: AsyncSession
     else:
         sent = await notify_service.send_email(
             row.email, "Доступ к системе «Учёт поставок сырья»", text)
-    return _back("/ui/requests", ok=(
-        f"Создан пользователь {login_value} ({role_value}). "
-        + ("Данные отправлены на " + row.email if sent else "Но письмо отправить не удалось — передайте данные вручную")
-    ))
+
+    if sent:
+        return _back("/ui/requests", ok=(
+            f"Создан пользователь {login_value} ({role_value}). Данные отправлены на {row.email}"
+        ))
+    # Письмо не ушло — показываем данные один раз, чтобы админ передал их вручную
+    from app.routers.ui import _page
+
+    return _page(request, "credentials_once.html", {
+        "login": login_value, "password": password_value, "role": role_value,
+        "full_name": row.full_name, "email": row.email,
+        "base_url": str(request.base_url).rstrip("/") + "/ui",
+    }, status_code=200)
 
 
 @extra_router.post("/requests/{request_id}/reject", name="ui_request_reject")

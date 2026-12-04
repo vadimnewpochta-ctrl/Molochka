@@ -170,6 +170,7 @@ NOTIFY_EMAIL_TO=molochkasmp@mail.ru
 
 ```bash
 docker compose up -d
+docker compose exec app python scripts/check_smtp.py
 docker compose logs -f app | grep -i smtp
 ```
 
