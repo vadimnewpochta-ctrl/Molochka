@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru" data-theme="{{ theme|default('light') }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="refresh" content="30">
+    <title>Табло цеха · Учёт поставок</title>
+    <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+    <link href="/static/vendor/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="/static/css/app.css" rel="stylesheet">
+    <link href="/static/css/theme.css" rel="stylesheet">
+    <style>
+        body { background: var(--bg); }
+        .board { padding: 22px 26px 30px; }
+        .board-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 18px; }
+        .board-head h1 { font-family: var(--serif); font-size: 26px; font-weight: 600; margin: 0; }
+        .board-head .clock { margin-left: auto; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .board-head .date { color: var(--muted); font-size: 13px; }
+        .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .col-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+        .col-head { padding: 12px 16px; border-bottom: 1px solid var(--line-2); display: flex; align-items: center; gap: 8px; }
+        .col-head .name { font-weight: 700; font-size: 14px; }
+        .col-head .count { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+        .col-body { padding: 10px; display: grid; gap: 8px; max-height: calc(100vh - 190px); overflow: auto; }
+        .car { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+        .car .no { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+        .car .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+        .car .wait { float: right; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
+        .car.warn { border-color: #e9c98a; background: var(--amber-bg); }
+        .car.warn .wait { color: var(--amber); }
+        .car.alert { border-color: #e6a9a3; background: var(--red-bg); }
+        .car.alert .wait { color: var(--red); }
+        .empty-col { color: var(--muted); font-size: 13px; padding: 16px; text-align: center; }
+        .foot { margin-top: 14px; color: var(--muted); font-size: 12px; display: flex; gap: 16px; }
+    </style>
+</head>
+<body>
+<div class="board">
+    <div class="board-head">
+        <div>
+            <h1>Приёмка сырья</h1>
+            <div class="date">{{ board_date }} · обновление каждые 30 секунд</div>
+        </div>
+        <div class="clock" id="clock">{{ board_time }}</div>
+        <a class="btn btn-secondary btn-sm" href="/ui" style="margin-left:14px">Рабочее место</a>
+    </div>
+
+    <div class="cols">
+        <div class="col-card">
+            <div class="col-head"><i class="bi bi-truck"></i><span class="name">На весах / ожидают</span><span class="count">{{ columns.registered|length }}</span></div>
+            <div class="col-body">
+                {% for car in columns.registered %}
+                <div class="car {% if car.alert %}alert{% elif car.warn %}warn{% endif %}">
+                    <span class="wait">{{ car.wait }} мин</span>
+                    <div class="no">{{ car.machine }}</div>
+                    <div class="meta">{{ car.supplier }} · партия {{ car.batch_no }} · {{ car.arrival }}</div>
+                </div>
+                {% else %}<div class="empty-col">Машин нет</div>{% endfor %}
+            </div>
+        </div>
+
+        <div class="col-card">
+            <div class="col-head"><i class="bi bi-clipboard2-pulse"></i><span class="name">В лаборатории</span><span class="count">{{ columns.lab_control|length }}</span></div>
+            <div class="col-body">
+                {% for car in columns.lab_control %}
+                <div class="car {% if car.alert %}alert{% elif car.warn %}warn{% endif %}">
+                    <span class="wait">{{ car.wait }} мин</span>
+                    <div class="no">{{ car.machine }}</div>
+                    <div class="meta">{{ car.supplier }} · партия {{ car.batch_no }} · {{ car.arrival }}</div>
+                </div>
+                {% else %}<div class="empty-col">Очередь пуста</div>{% endfor %}
+            </div>
+        </div>
+
+        <div class="col-card">
+            <div class="col-head"><i class="bi bi-check2-circle"></i><span class="name">Принято</span><span class="count">{{ columns.accepted|length }}</span></div>
+            <div class="col-body">
+                {% for car in columns.accepted %}
+                <div class="car">
+                    <div class="no">{{ car.machine }}</div>
+                    <div class="meta">{{ car.supplier }} · {{ car.batch_no }}{% if car.grade %} · {{ car.grade }}{% endif %} · {{ car.arrival }}</div>
+                </div>
+                {% else %}<div class="empty-col">Пока пусто</div>{% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="foot">
+        <span>Зелёный — в норме, жёлтый — ожидание более 60 минут, красный — более 2 часов</span>
+        <span style="margin-left:auto">Сморгонские молочные продукты</span>
+    </div>
+</div>
+<script>
+    (function () {
+        function tick() {
+            var now = new Date();
+            var el = document.getElementById('clock');
+            if (el) { el.textContent = now.toLocaleTimeString('ru-RU', { hour12: false }); }
+        }
+        tick();
+        setInterval(tick, 1000);
+    })();
+</script>
+</body>
+</html>

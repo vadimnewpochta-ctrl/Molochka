@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Журнал аудита{% endblock %}
+{% block heading %}Журнал аудита{% endblock %}
+{% block subtitle %}Только добавление: изменения качества, сортности и расчётов фиксируются навсегда{% endblock %}
+
+{% block actions %}
+<a class="btn btn-secondary" href="/api/exports/audit.xlsx"><i class="bi bi-filetype-xlsx"></i>Excel</a>
+{% endblock %}
+
+{% block content %}
+<div class="card-ui mb-3">
+    <div class="card-body">
+        <form method="get" action="/ui/audit" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Действие</label>
+                <select class="form-select form-select-sm" name="action">
+                    <option value="">Все действия</option>
+                    {% for a in actions %}
+                    <option value="{{ a }}" {% if a == filter_action %}selected{% endif %}>{{ a }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Объект</label>
+                <select class="form-select form-select-sm" name="entity_type">
+                    <option value="">Все объекты</option>
+                    {% for e in entities %}
+                    <option value="{{ e }}" {% if e == filter_entity %}selected{% endif %}>{{ e }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-funnel me-1"></i>Применить</button>
+                <a class="btn btn-soft btn-sm" href="/ui/audit">Сбросить</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card-ui">
+    <div class="card-head">
+        <h2><i class="bi bi-shield-check me-2 text-success"></i>Записи аудита</h2>
+        <span class="hint">{{ rows|length }} из последних 100</span>
+    </div>
+    <div class="table-wrap">
+        <table class="table-ui">
+            <thead><tr><th>Дата</th><th>Пользователь</th><th>Действие</th><th>Объект</th><th>Изменения</th><th>IP</th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+            <tr>
+                <td class="tiny text-muted-2">{{ r.created_at|dt }}</td>
+                <td class="tiny">{{ r.user_login or ('id ' ~ r.user_id if r.user_id else 'система') }}</td>
+                <td><span class="badge-soft st-registered mono">{{ r.action }}</span></td>
+                <td class="tiny"><span class="mono">{{ r.entity_type }}</span> #{{ r.entity_id }}</td>
+                <td class="tiny" style="max-width:420px">
+                    {% if r.new_value %}
+                    <span class="text-muted-2">→</span>
+                    {% for k, v in r.new_value.items() %}
+                        <span class="badge-soft st-skipped me-1" style="font-weight:500">{{ k }}: {{ v|string|truncate(28) }}</span>
+                    {% endfor %}
+                    {% else %}—{% endif %}
+                </td>
+                <td class="tiny mono text-muted-2">{{ r.ip_address or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6"><div class="empty-state"><span class="emoji">🛡️</span>Записей нет</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

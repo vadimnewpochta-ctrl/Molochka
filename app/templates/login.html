@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ru" data-theme="{{ theme|default('light') }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Вход · Учёт поставок сырья</title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('milk_theme');
+                var match = document.cookie.match(/(?:^|; )milk_theme=([^;]+)/);
+                var theme = saved || (match ? decodeURIComponent(match[1]) : null);
+                if (theme === 'dark' || theme === 'hacker' || theme === 'light') {
+                    document.documentElement.setAttribute('data-theme', theme);
+                }
+            } catch (e) { /* игнорируем */ }
+        })();
+    </script>
+    <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+    <link href="/static/vendor/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="/static/css/app.css" rel="stylesheet">
+    <link href="/static/css/theme.css" rel="stylesheet">
+    <style>
+        html, body { height: 100%; }
+        body { background: var(--bg); }
+
+        .auth { display: grid; grid-template-columns: 1.05fr .95fr; min-height: 100vh; }
+
+        /* Левая панель с фотографией */
+        .auth-visual {
+            position: relative; overflow: hidden;
+            background: #0d1b2a url('/static/img/milk-login.jpg') center/cover no-repeat;
+            display: flex; flex-direction: column; justify-content: space-between;
+            padding: 40px 44px; color: #fff;
+        }
+        .auth-visual::after {
+            content: ""; position: absolute; inset: 0;
+            background: linear-gradient(180deg, rgba(9, 18, 32, .55) 0%, rgba(9, 18, 32, .18) 42%, rgba(9, 18, 32, .78) 100%);
+        }
+        .auth-visual > * { position: relative; z-index: 1; }
+        .auth-brand { display: flex; align-items: center; gap: 12px; }
+        .auth-brand-mark {
+            width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+            background: rgba(255, 255, 255, .14); backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, .25); font-size: 21px;
+        }
+        .auth-brand-name { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; font-size: 15px; font-weight: 600; letter-spacing: 0; }
+        .auth-brand-sub { font-size: 11.5px; opacity: .72; }
+        .auth-hero h2 {
+            font-size: 30px; line-height: 1.18; font-weight: 700; letter-spacing: -.02em;
+            margin: 0 0 10px; max-width: 22ch;
+        }
+        .auth-hero p { font-size: 13px; opacity: .8; margin: 0; max-width: 40ch; }
+        .auth-facts { display: flex; gap: 22px; margin-top: 22px; }
+        .auth-fact b { display: block; font-size: 18px; font-weight: 700; }
+        .auth-fact span { font-size: 11px; opacity: .7; }
+
+        /* Правая панель с формой */
+        .auth-form-wrap {
+            display: grid; place-items: center; padding: 32px 24px; background: #fff;
+            border-left: 1px solid var(--line);
+        }
+        .auth-card { width: min(380px, 100%); }
+        .auth-title { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; font-size: 24px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 4px; }
+        .auth-sub { font-size: 12.5px; color: var(--muted); margin: 0 0 22px; max-width: 34ch; }
+
+        .demo-accounts { display: grid; gap: 5px; margin-top: 18px; }
+        .demo-accounts button {
+            display: flex; justify-content: space-between; align-items: center;
+            border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px;
+            padding: 6px 10px; font-size: 12px; color: var(--ink-2); width: 100%;
+        }
+        .demo-accounts button:hover { background: var(--accent-bg); border-color: #d6e4ff; }
+        .demo-accounts code { font-size: 11px; color: var(--muted); }
+
+        @media (max-width: 900px) {
+            .auth { grid-template-columns: 1fr; }
+            .auth-visual { display: none; }
+            .auth-form-wrap { border-left: 0; min-height: 100vh; }
+        }
+    </style>
+</head>
+<body>
+<div class="auth">
+    <aside class="auth-visual">
+        <div class="auth-brand">
+            <div class="auth-brand-mark"><i class="bi bi-droplet-half"></i></div>
+            <div>
+                <div class="auth-brand-name">Сморгонские молочные продукты</div>
+                <div class="auth-brand-sub">филиал ОАО «Лидский МКК»</div>
+            </div>
+        </div>
+
+        <div class="auth-hero">
+            <h2>Оперативный учёт приёмки молока-сырья</h2>
+            <p>Партии, лабораторный контроль, сортность по СТБ 1598-2006, расчёты,
+               квитанции и прослеживаемость — в одном рабочем месте.</p>
+            <div class="auth-facts">
+                <div class="auth-fact"><b>310 т</b><span>в сутки</span></div>
+                <div class="auth-fact"><b>50–70</b><span>машин в день</span></div>
+                <div class="auth-fact"><b>6</b><span>ролей доступа</span></div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="auth-form-wrap">
+        <div class="auth-card">
+            <div class="theme-switch" style="float:right;margin-top:-4px">
+                <button type="button" data-theme-value="light" title="Светлая"><i class="bi bi-sun"></i></button>
+                <button type="button" data-theme-value="dark" title="Тёмная"><i class="bi bi-moon-stars"></i></button>
+                <button type="button" data-theme-value="hacker" title="Хакер"><i class="bi bi-terminal"></i></button>
+            </div>
+            <h1 class="auth-title">Вход в систему</h1>
+            <p class="auth-sub">Введите учётные данные, выданные администратором</p>
+
+            {% if error %}
+            <div class="alert alert-err" style="margin-bottom:14px">
+                <i class="bi bi-exclamation-triangle"></i><div>{{ error }}</div>
+            </div>
+            {% endif %}
+
+            <form method="post" action="/ui/login">
+                <div style="margin-bottom:12px">
+                    <label for="loginInput">Логин</label>
+                    <input class="form-control" name="username" id="loginInput" value="{{ last_login or '' }}" required autofocus autocomplete="username">
+                </div>
+                <div style="margin-bottom:16px">
+                    <label for="passInput">Пароль</label>
+                    <input class="form-control" type="password" name="password" id="passInput" required autocomplete="current-password">
+                </div>
+                <div style="margin-bottom:16px">
+                    <label for="totpInput">Код 2FA <span class="muted" style="font-weight:400">(если включена)</span></label>
+                    <input class="form-control mono" name="totp_code" id="totpInput" inputmode="numeric" maxlength="6"
+                           placeholder="000000" autocomplete="one-time-code"
+                           {% if need_totp %}required autofocus{% endif %}>
+                </div>
+                <a class="tiny muted" href="/ui/forgot-password" style="display:block;text-align:right;margin-bottom:8px">Забыли пароль?</a>
+                <button class="btn btn-primary btn-block" type="submit">
+                    <i class="bi bi-box-arrow-in-right"></i>Войти
+                </button>
+            </form>
+
+            <div class="demo-accounts">
+                <div class="tiny muted" style="margin:6px 0 3px">Быстрый вход (демо-пароль demo12345):</div>
+                <button type="button" onclick="fill('admin','admin123')"><span>Администратор</span><code>admin / admin123</code></button>
+                <button type="button" onclick="fill('receiver','demo12345')"><span>Приёмщик</span><code>receiver</code></button>
+                <button type="button" onclick="fill('lab','demo12345')"><span>Лаборант</span><code>lab</code></button>
+                <button type="button" onclick="fill('economist','demo12345')"><span>Экономист</span><code>economist</code></button>
+                <button type="button" onclick="fill('accountant','demo12345')"><span>Бухгалтер</span><code>accountant</code></button>
+                <button type="button" onclick="fill('manager','demo12345')"><span>Руководитель</span><code>manager</code></button>
+            </div>
+
+            <p class="tiny muted" style="margin-top:18px;text-align:center">
+                <i class="bi bi-shield-lock"></i> Соединение защищено, действия фиксируются в журнале аудита
+            </p>
+        </div>
+    </main>
+</div>
+<script>
+    function fill(login, pass) {
+        document.getElementById('loginInput').value = login;
+        document.getElementById('passInput').value = pass;
+        document.getElementById('passInput').focus();
+    }
+
+    (function () {
+        var root = document.documentElement;
+        var buttons = Array.prototype.slice.call(document.querySelectorAll('.theme-switch button[data-theme-value]'));
+        function mark(theme) {
+            buttons.forEach(function (b) { b.classList.toggle('active', b.dataset.themeValue === theme); });
+        }
+        function apply(theme) {
+            root.setAttribute('data-theme', theme);
+            mark(theme);
+            try { localStorage.setItem('milk_theme', theme); } catch (e) { /* игнорируем */ }
+            document.cookie = 'milk_theme=' + theme + '; path=/; max-age=31536000; samesite=lax';
+        }
+        mark(root.getAttribute('data-theme') || 'light');
+        buttons.forEach(function (b) {
+            b.addEventListener('click', function () { apply(b.dataset.themeValue); });
+        });
+    })();
+</script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Лаборатория{% endblock %}
+{% block heading %}Лабораторный контроль{% endblock %}
+{% block subtitle %}Очередь на анализ, показатели качества и определение сортности по СТБ 1598-2006{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-xl-8">
+        <div class="card-ui">
+            <div class="card-head">
+                <h2><i class="bi bi-hourglass-split me-2 text-warning"></i>Очередь на лабораторный контроль</h2>
+                <span class="hint">{{ queue|length }} партий ожидает</span>
+            </div>
+            <div class="card-body">
+                {% for b in queue %}
+                <div class="card-ui mb-3" style="box-shadow:none">
+                    <div class="card-head" style="background:var(--surface-2);border-radius:16px 16px 0 0">
+                        <div>
+                            <strong class="mono">{{ b.batch_no }}</strong>
+                            <span class="text-muted-2 tiny ms-2">{{ b.supplier.name if b.supplier else '—' }} · {{ b.machine_number }} · {{ b.arrival_datetime|dt }}</span>
+                        </div>
+                        <div class="ms-auto d-flex align-items-center gap-2">
+                            <span class="badge-soft st-{{ b.status }}">{{ status_labels.get(b.status, b.status) }}</span>
+                            <span class="num tiny">факт: {{ b.physical_weight_kg|num(1) }} кг</span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        {% if 'batches:lab' in perms %}
+                        <form method="post" action="/ui/lab/{{ b.id }}/quality">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <div class="row g-2">
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label">Жир, %</label>
+                                    <input class="form-control form-control-sm num" name="fat_percent" inputmode="decimal" value="{{ b.fat_percent or '' }}" placeholder="3.6">
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label">Белок, %</label>
+                                    <input class="form-control form-control-sm num" name="protein_percent" inputmode="decimal" value="{{ b.protein_percent or '' }}" placeholder="3.1">
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label">Плотность, кг/м³</label>
+                                    <input class="form-control form-control-sm num" name="density" inputmode="decimal" value="{{ b.density or '' }}" placeholder="1028">
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label">Кислотность, °Т</label>
+                                    <input class="form-control form-control-sm num" name="acidity" inputmode="decimal" value="{{ b.acidity or '' }}" placeholder="17">
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label">Температура, °C</label>
+                                    <input class="form-control form-control-sm num" name="temperature" inputmode="decimal" value="{{ b.temperature or '' }}" placeholder="4">
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label">Группа чистоты</label>
+                                    <select class="form-select form-select-sm" name="purity_group">
+                                        <option value="">—</option>
+                                        <option value="1" {% if b.purity_group == 1 %}selected{% endif %}>1</option>
+                                        <option value="2" {% if b.purity_group == 2 %}selected{% endif %}>2</option>
+                                        <option value="3" {% if b.purity_group == 3 %}selected{% endif %}>3</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label">Сом. клетки, тыс/см³</label>
+                                    <input class="form-control form-control-sm num" name="somatic_cells" inputmode="decimal" value="{{ b.somatic_cells or '' }}" placeholder="250000">
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label">КМАФАнМ, КОЕ/см³</label>
+                                    <input class="form-control form-control-sm num" name="kmafanm" inputmode="decimal" value="{{ b.kmafanm or '' }}" placeholder="80000">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">Органолептическая оценка</label>
+                                    <input class="form-control form-control-sm" name="organoleptic" value="{{ b.organoleptic or '' }}" placeholder="чистый, без посторонних привкусов">
+                                </div>
+                            </div>
+                            <div class="d-flex gap-2 mt-3">
+                                <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-check2 me-1"></i>Рассчитать сорт и стоимость</button>
+                                <a class="btn btn-soft btn-sm" href="/ui/batches/{{ b.id }}">Карточка партии</a>
+                            </div>
+                        </form>
+                        {% else %}
+                        <div class="alert-ui alert-info tiny mb-2">
+                            <i class="bi bi-eye me-1"></i>Режим просмотра: ввод показателей качества доступен лаборанту.
+                        </div>
+                        <div class="tiny text-muted-2 mb-2">
+                            Жир: {{ b.fat_percent|num(2) }} % · Белок: {{ b.protein_percent|num(2) }} % ·
+                            Кислотность: {{ b.acidity|num(1) }} °Т · Сом. клетки: {{ b.somatic_cells|num(0) }}
+                        </div>
+                        <a class="btn btn-soft btn-sm" href="/ui/batches/{{ b.id }}">Карточка партии</a>
+                        {% endif %}
+
+                        {% if 'batches:grade' in perms %}
+                        <hr class="my-3">
+                        <form method="post" action="/ui/lab/{{ b.id }}/grade" class="row g-2 align-items-end">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <div class="col-md-3">
+                                <label class="form-label">Ручная корректировка сорта</label>
+                                <select class="form-select form-select-sm" name="grade">
+                                    <option value="экстра">экстра</option>
+                                    <option value="высший">высший</option>
+                                    <option value="первый">первый</option>
+                                    <option value="несортовое">несортовое</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Причина (обязательно)</label>
+                                <input class="form-control form-control-sm" name="reason" placeholder="например: решение комиссии, протокол №5" required minlength="3">
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-soft btn-sm w-100" type="submit"><i class="bi bi-pencil-square me-1"></i>Изменить сорт</button>
+                            </div>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <span class="emoji">✅</span>
+                    Очередь пуста — все партии проверены
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card-ui mb-3">
+            <div class="card-head"><h2><i class="bi bi-book me-2 text-primary"></i>Нормативы</h2></div>
+            <div class="card-body">
+                {% if norms %}
+                <div class="tiny mb-2"><strong>{{ norms.name }}</strong></div>
+                <div class="table-wrap">
+                    <table class="table-ui tiny">
+                        <thead><tr><th>Сорт</th><th>Белок</th><th>Сом. клетки</th><th>КМАФАнМ</th></tr></thead>
+                        <tbody>
+                        {% for grade in norms.norms.get('grades', []) %}
+                        {% set c = norms.norms.get('criteria', {}).get(grade, {}) %}
+                        <tr>
+                            <td><span class="badge-soft grade-{{ grade }}">{{ grade }}</span></td>
+                            <td class="num">≥ {{ c.get('protein_min', '—') }}</td>
+                            <td class="num">≤ {{ c.get('somatic_cells_max')|num(0) if c.get('somatic_cells_max') else '—' }}</td>
+                            <td class="num">≤ {{ c.get('kmafanm_max')|num(0) if c.get('kmafanm_max') else '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state py-3"><span class="emoji">📕</span>Нормативы не настроены</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card-ui">
+            <div class="card-head">
+                <h2><i class="bi bi-journal-medical me-2 text-secondary"></i>Журнал лаборатории</h2>
+                <a href="/ui/lab/journal" class="ms-auto btn btn-soft btn-sm">Все записи <i class="bi bi-arrow-right"></i></a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-wrap">
+                    <table class="table-ui tiny">
+                        <thead><tr><th>Партия</th><th>Жир</th><th>Белок</th><th>Сорт</th></tr></thead>
+                        <tbody>
+                        {% for b in recent %}
+                        <tr>
+                            <td class="mono">{{ b.batch_no }}</td>
+                            <td class="num">{{ b.fat_percent|num(2) }}</td>
+                            <td class="num">{{ b.protein_percent|num(2) }}</td>
+                            <td>{% if b.grade %}<span class="badge-soft grade-{{ b.grade }}">{{ b.grade }}</span>{% else %}—{% endif %}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4"><div class="empty-state py-3"><span class="emoji">🔬</span>Анализов ещё нет</div></td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

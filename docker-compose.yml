@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: milk_supply
+      POSTGRES_USER: milk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U milk -d milk_supply"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://milk:${POSTGRES_PASSWORD:-change-me}@db:5432/milk_supply
+      TEST_DATABASE_URL: postgresql+asyncpg://milk:${POSTGRES_PASSWORD:-change-me}@db:5432/milk_supply
+      SECRET_KEY: ${SECRET_KEY:-please-change-secret}
+      ADMIN_LOGIN: ${ADMIN_LOGIN:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      ONE_C_URL: ${ONE_C_URL:-}
+      ONE_C_TOKEN: ${ONE_C_TOKEN:-}
+      COUNTERS_URL: ${COUNTERS_URL:-}
+      WAREHOUSE_URL: ${WAREHOUSE_URL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      NOTIFY_EMAIL_TO: ${NOTIFY_EMAIL_TO:-}
+      BACKUP_DIR: /app/backups
+    ports:
+      - "8000:8000"
+    volumes:
+      - backups:/app/backups
+      - uploads:/app/logs
+
+volumes:
+  pgdata:
+  backups:
+  uploads:

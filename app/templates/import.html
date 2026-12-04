@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Импорт{% endblock %}
+{% block heading %}Импорт из Excel{% endblock %}
+{% block subtitle %}Массовое заполнение поставщиков из таблицы{% endblock %}
+
+{% block content %}
+<div class="split">
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-filetype-xlsx"></i>Загрузить файл</h3></div>
+        <div class="card-body">
+            <form method="post" action="/ui/import/suppliers" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label>Файл .xlsx</label>
+                <input class="form-control" type="file" name="file" accept=".xlsx" required>
+                <div class="hint" style="margin-top:8px">
+                    Первая строка — заголовки. Обязательна колонка <b>Наименование</b>.
+                    Опционально: Район, УНП, Договор, Цена.
+                </div>
+                <button class="btn btn-primary" type="submit" style="margin-top:14px">
+                    <i class="bi bi-upload"></i>Импортировать
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-info-circle"></i>Правила импорта</h3></div>
+        <div class="card-body tiny muted">
+            <p style="margin:0 0 8px">Совпадение по наименованию: существующий поставщик обновляется, новый — создаётся.</p>
+            <p style="margin:0 0 8px">Цена указывается в BYN за кг, разделитель — точка или запятая.</p>
+            <p style="margin:0">Данные проверяются: строки без наименования пропускаются, в отчёте будет количество добавленных, обновлённых и пропущенных.</p>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+    <div class="card-head"><h3><i class="bi bi-people"></i>Поставщики в системе</h3><span class="hint">{{ suppliers|length }}</span></div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th>Наименование</th><th>Район</th><th>УНП</th><th class="right">Цена</th></tr></thead>
+            <tbody>
+            {% for s in suppliers %}
+            <tr>
+                <td>{{ s.name }}</td>
+                <td class="tiny muted">{{ s.region }}</td>
+                <td class="mono tiny">{{ s.unp or '—' }}</td>
+                <td class="right num">{{ s.base_price_per_kg|money }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4"><div class="empty"><i class="bi bi-people"></i><p>Поставщиков пока нет</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

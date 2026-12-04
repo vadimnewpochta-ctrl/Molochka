@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Приёмка таблицей{% endblock %}
+{% block heading %}Приёмка таблицей{% endblock %}
+{% block subtitle %}Массовый ввод нескольких машин за один заход{% endblock %}
+
+{% block actions %}
+<a class="btn btn-secondary" href="/ui/receiving"><i class="bi bi-input-cursor-text"></i>Поштучный ввод</a>
+{% endblock %}
+
+{% block content %}
+{% if 'batches:write' not in perms %}
+<div class="alert alert-warn"><i class="bi bi-lock"></i><div>Массовый ввод доступен приёмщику сырья и администратору.</div></div>
+{% else %}
+<form method="post" action="/ui/receiving/bulk" id="bulkForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="card">
+        <div class="card-head">
+            <h3><i class="bi bi-table"></i>Машины на приёмке</h3>
+            <span class="hint">Пустые строки игнорируются</span>
+            <div class="card-actions">
+                <button class="btn btn-secondary btn-sm" type="button" id="addRow"><i class="bi bi-plus-lg"></i>Добавить строку</button>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="grid" id="bulkTable">
+                <thead>
+                <tr>
+                    <th style="width:38px">#</th>
+                    <th style="min-width:230px">Поставщик</th>
+                    <th style="min-width:130px">Машина</th>
+                    <th style="min-width:130px">Партия</th>
+                    <th style="min-width:130px">Заявл., кг</th>
+                    <th style="min-width:130px">Факт., кг</th>
+                    <th style="min-width:90px">Охл.</th>
+                    <th style="min-width:110px">Доставка</th>
+                    <th style="width:44px"></th>
+                </tr>
+                </thead>
+                <tbody id="bulkBody">
+                {% for i in range(6) %}
+                <tr>
+                    <td class="muted num">{{ i + 1 }}</td>
+                    <td>
+                        <select class="form-select form-select-sm" name="supplier_id">
+                            <option value="">—</option>
+                            {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+                        </select>
+                    </td>
+                    <td><input class="form-control form-control-sm mono" name="machine_number" placeholder="А123ВС" style="text-transform:uppercase"></td>
+                    <td><input class="form-control form-control-sm mono" name="batch_no" placeholder="авто"></td>
+                    <td><input class="form-control form-control-sm num" name="declared_weight_kg" inputmode="decimal" placeholder="5200"></td>
+                    <td><input class="form-control form-control-sm num" name="physical_weight_kg" inputmode="decimal" placeholder="5180"></td>
+                    <td style="text-align:center"><input class="form-check-input" type="checkbox" name="is_cooled" value="{{ i }}" style="margin:0"></td>
+                    <td style="text-align:center"><input class="form-check-input" type="checkbox" name="is_delivered" value="{{ i }}" style="margin:0"></td>
+                    <td><button class="btn btn-ghost btn-icon" type="button" onclick="removeRow(this)" title="Удалить"><i class="bi bi-x-lg"></i></button></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="card-body" style="border-top:1px solid var(--line-2);display:flex;gap:10px;align-items:center">
+            <button class="btn btn-primary" type="submit"><i class="bi bi-check2-all"></i>Зарегистрировать все партии</button>
+            <span class="hint">Время прибытия проставляется текущим, номера партий — автоматически, если не указаны</span>
+        </div>
+    </div>
+</form>
+
+<script>
+    (function () {
+        var body = document.getElementById('bulkBody');
+
+        function renumber() {
+            body.querySelectorAll('tr').forEach(function (tr, i) {
+                tr.firstElementChild.textContent = i + 1;
+                tr.querySelectorAll('input[type=checkbox][name=is_cooled], input[type=checkbox][name=is_delivered]')
+                    .forEach(function (cb) { cb.value = i; });
+            });
+        }
+
+        function addRow() {
+            var row = body.rows[0].cloneNode(true);
+            row.querySelectorAll('input').forEach(function (el) {
+                if (el.type === 'checkbox') { el.checked = false; } else { el.value = ''; }
+            });
+            row.querySelectorAll('select').forEach(function (el) { el.selectedIndex = 0; });
+            body.appendChild(row);
+            renumber();
+            row.querySelector('select').focus();
+        }
+
+        function removeRow(btn) {
+            var row = btn.closest('tr');
+            if (body.rows.length > 1) { row.remove(); renumber(); }
+        }
+
+        document.getElementById('addRow').addEventListener('click', addRow);
+        window.removeRow = removeRow;
+
+        // Нумерация и подсветка заполненных строк
+        body.addEventListener('input', function () { renumber(); });
+    })();
+</script>
+{% endif %}
+{% endblock %}

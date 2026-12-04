@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Смена{% endblock %}
+{% block heading %}Смена{% endblock %}
+{% block subtitle %}Открытие, передача и сводка по смене{% endblock %}
+
+{% block actions %}
+<a class="btn btn-secondary" href="/ui/shift/registry.pdf"><i class="bi bi-filetype-pdf"></i>Реестр за смену</a>
+{% if current %}
+<form method="post" action="/ui/shift/close">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-stop-circle"></i>Закрыть смену</button>
+</form>
+{% else %}
+<form method="post" action="/ui/shift/open">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-play-circle"></i>Открыть смену</button>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{% if current %}
+{% set s = summaries.get(current.id, {}) %}
+<div class="stat-grid" style="margin-bottom:16px">
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-clock"></i>Смена открыта</div>
+        <div class="stat-value" style="font-size:20px">{{ current.opened_at|dt }}</div>
+        <div class="stat-sub">длительность {{ ((now - current.opened_at).total_seconds() // 3600)|int }} ч</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-truck"></i>Партий</div>
+        <div class="stat-value">{{ s.get('count', 0) }}</div>
+        <div class="stat-sub">принято {{ s.get('accepted', 0) }}</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-box-seam"></i>Поступило</div>
+        <div class="stat-value">{{ '%.1f'|format(s.get('weight', 0) / 1000) }} <small>т</small></div>
+        <div class="stat-sub">средний жир {{ s.get('avg_fat') or '—' }} %</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-exclamation-triangle"></i>Расхождений</div>
+        <div class="stat-value">{{ s.get('discrepancies', 0) }}</div>
+        <div class="stat-sub">«экстра»: {{ s.get('extra', 0) }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h3><i class="bi bi-journal-text"></i>Как идёт смена</h3></div>
+    <div class="card-body tiny muted">
+        <p style="margin:0 0 6px">При закрытии смены сводка автоматически уходит в Telegram: партии, тонны, «экстра», расхождения.</p>
+        <p style="margin:0">Реестр за смену печатается отдельным PDF — удобно приложить к отчёту.</p>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info"><i class="bi bi-info-circle"></i><div>Смена не открыта. Откройте смену, чтобы считать партии и тонны за период.</div></div>
+{% endif %}
+
+<div class="card" style="margin-top:16px">
+    <div class="card-head"><h3><i class="bi bi-clock-history"></i>История смен</h3></div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th>Открыта</th><th>Закрыта</th><th>Статус</th><th>Примечание</th></tr></thead>
+            <tbody>
+            {% for shift in history %}
+            <tr>
+                <td class="tiny">{{ shift.opened_at|dt }}</td>
+                <td class="tiny">{{ shift.closed_at|dt if shift.closed_at else '—' }}</td>
+                <td>{% if shift.is_open %}<span class="tag st-success">открыта</span>{% else %}<span class="tag st-skipped">закрыта</span>{% endif %}</td>
+                <td class="tiny muted">{{ shift.note or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4"><div class="empty"><i class="bi bi-clock"></i><p>Смен ещё не было</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

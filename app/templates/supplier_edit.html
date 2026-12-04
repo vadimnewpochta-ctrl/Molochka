@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Поставщик {{ supplier.name }}{% endblock %}
+{% block heading %}Карточка поставщика{% endblock %}
+{% block subtitle %}{{ supplier.name }}{% endblock %}
+
+{% block actions %}
+<a class="btn btn-secondary" href="/api/suppliers/{{ supplier.id }}/reconciliation.pdf"><i class="bi bi-filetype-pdf"></i>Акт сверки</a>
+<a class="btn btn-secondary" href="/ui/suppliers"><i class="bi bi-arrow-left"></i>К списку</a>
+{% endblock %}
+
+{% block content %}
+<div class="split">
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-pencil-square"></i>Реквизиты и условия</h3></div>
+        <div class="card-body">
+            <form method="post" action="/ui/suppliers/{{ supplier.id }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                <div class="row" style="margin-bottom:10px">
+                    <div class="col-8">
+                        <label>Наименование <span style="color:var(--red)">*</span></label>
+                        <input class="form-control" name="name" value="{{ supplier.name }}" required>
+                    </div>
+                    <div class="col-4">
+                        <label>УНП</label>
+                        <input class="form-control mono" name="unp" value="{{ supplier.unp or '' }}" maxlength="9">
+                    </div>
+                </div>
+
+                <div class="row" style="margin-bottom:10px">
+                    <div class="col-7">
+                        <label>Договор</label>
+                        <input class="form-control" name="contract_number" value="{{ supplier.contract_number or '' }}">
+                    </div>
+                    <div class="col-5">
+                        <label>Дата договора</label>
+                        <input class="form-control" type="date" name="contract_date" value="{{ supplier.contract_date or '' }}">
+                    </div>
+                </div>
+
+                <div class="row" style="margin-bottom:10px">
+                    <div class="col-6">
+                        <label>Район</label>
+                        <select class="form-select" name="region">
+                            {% for r in regions %}<option value="{{ r }}" {% if supplier.region == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label>Тип</label>
+                        <select class="form-select" name="supplier_type">
+                            <option value="farm" {% if supplier.supplier_type == 'farm' %}selected{% endif %}>Сельхозорганизация</option>
+                            <option value="population" {% if supplier.supplier_type == 'population' %}selected{% endif %}>Сбор от населения</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row" style="margin-bottom:10px">
+                    <div class="col-4">
+                        <label>Баз. жир, %</label>
+                        <input class="form-control num" name="base_fat_percent" value="{{ supplier.base_fat_percent }}">
+                    </div>
+                    <div class="col-4">
+                        <label>Баз. белок, %</label>
+                        <input class="form-control num" name="base_protein_percent" value="{{ supplier.base_protein_percent }}">
+                    </div>
+                    <div class="col-4">
+                        <label>Цена, BYN/кг</label>
+                        <input class="form-control num" name="base_price_per_kg" value="{{ supplier.base_price_per_kg }}">
+                    </div>
+                </div>
+
+                <div class="row" style="margin-bottom:14px">
+                    <div class="col-5">
+                        <label>Телефон</label>
+                        <input class="form-control" name="phone" value="{{ (supplier.contacts or {}).get('phone', '') }}">
+                    </div>
+                    <div class="col-7">
+                        <label>Адрес</label>
+                        <input class="form-control" name="address" value="{{ (supplier.contacts or {}).get('address', '') }}">
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Сохранить карточку</button>
+            </form>
+        </div>
+    </div>
+
+    <div>
+        <div class="card">
+            <div class="card-head"><h3><i class="bi bi-info-circle"></i>Сведения</h3></div>
+            <div class="card-body">
+                <table class="kv">
+                    <tr><td>Статус</td><td>{% if supplier.is_active %}<span class="tag st-success">активен</span>{% else %}<span class="tag st-skipped">неактивен</span>{% endif %}</td></tr>
+                    <tr><td>Район</td><td>{{ supplier.region }}</td></tr>
+                    <tr><td>Тип</td><td>{{ 'Сбор от населения' if supplier.supplier_type == 'population' else 'Сельхозорганизация' }}</td></tr>
+                    <tr><td>Базовый жир</td><td>{{ supplier.base_fat_percent }} %</td></tr>
+                    <tr><td>Базовый белок</td><td>{{ supplier.base_protein_percent }} %</td></tr>
+                    <tr><td>Цена</td><td>{{ supplier.base_price_per_kg|money }} BYN/кг</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+            <div class="card-head"><h3><i class="bi bi-toggles"></i>Доступность</h3></div>
+            <div class="card-body">
+                <form method="post" action="/ui/suppliers/{{ supplier.id }}/toggle">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn {{ 'btn-danger-ghost' if supplier.is_active else 'btn-secondary' }} btn-block" type="submit">
+                        <i class="bi bi-{{ 'pause-circle' if supplier.is_active else 'play-circle' }}"></i>
+                        {{ 'Приостановить приёмку от поставщика' if supplier.is_active else 'Возобновить приёмку' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

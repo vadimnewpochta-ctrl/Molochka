@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Лабораторный журнал{% endblock %}
+{% block heading %}Лабораторный журнал{% endblock %}
+{% block subtitle %}Все измерения качества с указанием партии, показателя и источника данных{% endblock %}
+
+{% block content %}
+<div class="card-ui">
+    <div class="card-head">
+        <h2><i class="bi bi-journal-medical me-2 text-primary"></i>Записи измерений</h2>
+        <span class="hint">{{ rows|length }} записей</span>
+        <form method="get" action="/ui/lab/journal" class="ms-auto">
+            <input class="form-control form-control-sm" name="batch_id" placeholder="ID партии" value="{{ selected_batch or '' }}" style="width:140px">
+        </form>
+    </div>
+    <div class="table-wrap">
+        <table class="table-ui">
+            <thead><tr><th>Дата</th><th>Партия</th><th>Показатель</th><th class="text-end">Значение</th><th>Ед.</th><th>Источник</th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+            <tr>
+                <td class="tiny text-muted-2">{{ r.recorded_at|dt }}</td>
+                <td class="mono">#{{ r.batch_id }}</td>
+                <td>
+                    {{ {'fat_percent':'Массовая доля жира','protein_percent':'Массовая доля белка','density':'Плотность','acidity':'Кислотность','temperature':'Температура','purity_group':'Группа чистоты','somatic_cells':'Соматические клетки','kmafanm':'КМАФАнМ','organoleptic':'Органолептика'}.get(r.name, r.name) }}
+                    <span class="text-muted-2 tiny mono">{{ r.name }}</span>
+                </td>
+                <td class="text-end num">{{ r.value|num(4) if r.value is not none else '—' }}</td>
+                <td class="tiny">{{ r.unit or '—' }}</td>
+                <td><span class="badge-soft st-skipped">{{ r.source }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6"><div class="empty-state"><span class="emoji">🔬</span>Записей пока нет — они появятся после ввода показателей качества</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

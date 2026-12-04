@@ -1,0 +1,23 @@
+# Не коммитить: секреты и локальное окружение
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Локальные артефакты
+*.log
+backups/
+exports/
+.tmp/
+.test_db/
+.pgtest/
+.pgdata/
+pgdata/
+*.sqlite3
+*.db
+*.dump
+*.dump.sha256

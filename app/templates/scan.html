@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Сканер{% endblock %}
+{% block heading %}Сканирование партии{% endblock %}
+{% block subtitle %}Камера сканирует QR-код или штрихкод, либо введите номер вручную{% endblock %}
+
+{% block content %}
+<div class="split">
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-upc-scan"></i>Камера</h3></div>
+        <div class="card-body">
+            <div style="position:relative;background:#0b1220;border-radius:10px;overflow:hidden;aspect-ratio:4/3">
+                <video id="video" playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+                <div id="hint" style="position:absolute;inset:0;display:grid;place-items:center;color:#9aa7bd;font-size:13px">
+                    Камера выключена
+                </div>
+            </div>
+            <div class="btn-row" style="margin-top:12px">
+                <button class="btn btn-primary" type="button" id="startBtn"><i class="bi bi-camera-video"></i>Включить камеру</button>
+                <button class="btn btn-secondary" type="button" id="stopBtn" disabled><i class="bi bi-stop-circle"></i>Остановить</button>
+            </div>
+            <div class="hint" id="support" style="margin-top:8px"></div>
+        </div>
+    </div>
+
+    <div>
+        <div class="card">
+            <div class="card-head"><h3><i class="bi bi-keyboard"></i>Ввод вручную</h3></div>
+            <div class="card-body">
+                <label>Номер партии или машины</label>
+                <div class="btn-row" style="margin-top:6px">
+                    <input class="form-control mono" id="manualInput" placeholder="например 2026-0001 или А123ВС" style="flex:1">
+                    <button class="btn btn-primary" type="button" id="manualBtn"><i class="bi bi-search"></i>Найти</button>
+                </div>
+                <div class="hint">Сканер (как USB-устройство) тоже работает: поставьте курсор в поле и сканируйте — код введётся и откроется автоматически.</div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+            <div class="card-head"><h3><i class="bi bi-info-circle"></i>Что открывается</h3></div>
+            <div class="card-body tiny muted">
+                <p style="margin:0 0 6px">После распознавания открывается карточка партии: качество, расчёт, акт, квитанция, QR и штрихкод.</p>
+                <p style="margin:0">Поддерживаются QR-код партии (сформированный системой) и штрихкод Code 128 с номером партии.</p>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+            <div class="card-head"><h3><i class="bi bi-printer"></i>Печать этикетки</h3></div>
+            <div class="card-body btn-row">
+                <a class="btn btn-secondary btn-sm" href="/ui/receiving">К списку партий</a>
+                <a class="btn btn-secondary btn-sm" href="/api/reports" target="_blank">API</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    "use strict";
+    var video = document.getElementById('video');
+    var hint = document.getElementById('hint');
+    var startBtn = document.getElementById('startBtn');
+    var stopBtn = document.getElementById('stopBtn');
+    var support = document.getElementById('support');
+    var manualInput = document.getElementById('manualInput');
+    var stream = null, detector = null, timer = null, busy = false;
+
+    function openBatch(payload) {
+        if (payload && payload.batch_id) {
+            window.location.href = '/ui/batches/' + payload.batch_id;
+            return true;
+        }
+        if (payload && payload.id) {
+            window.location.href = '/ui/batches/' + payload.id;
+            return true;
+        }
+        return false;
+    }
+
+    function locate(text) {
+        if (!text) { return; }
+        var value = String(text).trim();
+
+        // 1. JSON из QR-кода системы
+        try {
+            var payload = JSON.parse(value);
+            if (openBatch(payload)) { return; }
+        } catch (e) { /* не JSON */ }
+
+        // 2. Ссылка на карточку
+        var match = value.match(/\/ui\/batches\/(\d+)/);
+        if (match) { window.location.href = '/ui/batches/' + match[1]; return; }
+
+        // 3. Номер партии или машины — поиск через API
+        fetch('/api/batches?limit=1&q=' + encodeURIComponent(value))
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.items && data.items.length) {
+                    window.location.href = '/ui/batches/' + data.items[0].id;
+                } else {
+                    hint.textContent = 'Партия не найдена: ' + value;
+                    hint.style.color = '#fca5a5';
+                }
+            })
+            .catch(function () {
+                hint.textContent = 'Ошибка поиска партии';
+            });
+    }
+
+    function onDetected(codes) {
+        if (busy || !codes || !codes.length) { return; }
+        busy = true;
+        locate(codes[0].rawValue);
+        setTimeout(function () { busy = false; }, 1500);
+    }
+
+    function start() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            support.textContent = 'Браузер не поддерживает доступ к камере. Введите номер вручную.';
+            return;
+        }
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+            .then(function (s) {
+                stream = s;
+                video.srcObject = s;
+                video.play();
+                hint.style.display = 'none';
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+
+                if ('BarcodeDetector' in window) {
+                    detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128'] });
+                    support.textContent = 'Сканирование активно — наведите камеру на код.';
+                    timer = setInterval(function () {
+                        detector.detect(video).then(onDetected).catch(function () {});
+                    }, 350);
+                } else {
+                    support.textContent = 'Браузер не поддерживает распознавание кодов. Используйте USB-сканер или введите номер вручную.';
+                }
+            })
+            .catch(function (err) {
+                hint.textContent = 'Не удалось включить камеру';
+                support.textContent = 'Причина: ' + (err && err.message ? err.message : err) + '. Разрешите доступ к камере в браузере.';
+            });
+    }
+
+    function stop() {
+        if (timer) { clearInterval(timer); timer = null; }
+        if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+        detector = null;
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        hint.style.display = 'grid';
+        hint.textContent = 'Камера выключена';
+        hint.style.color = '#9aa7bd';
+    }
+
+    startBtn.addEventListener('click', start);
+    stopBtn.addEventListener('click', stop);
+
+    function manual() {
+        var value = manualInput.value.trim();
+        if (value) { locate(value); }
+    }
+    document.getElementById('manualBtn').addEventListener('click', manual);
+    manualInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); manual(); }
+    });
+    manualInput.focus();
+})();
+</script>
+{% endblock %}

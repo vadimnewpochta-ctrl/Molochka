@@ -1,0 +1,26 @@
+{
+  "name": "Учёт поставок сырья — Сморгонские молочные продукты",
+  "short_name": "Приёмка сырья",
+  "description": "Приёмка молока-сырья, лабораторный контроль, расчёты и прослеживаемость",
+  "start_url": "/ui",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f7f9",
+  "theme_color": "#2f6feb",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "/static/img/milk-square.jpg",
+      "sizes": "640x640",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/img/milk-square.jpg",
+      "sizes": "640x640",
+      "type": "image/jpeg",
+      "purpose": "maskable"
+    }
+  ]
+}

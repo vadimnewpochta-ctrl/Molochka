@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Обзор{% endblock %}
+{% block heading %}Обзор смены{% endblock %}
+{% block subtitle %}Приёмка за {{ today }}{% endblock %}
+
+{% block actions %}
+{% if lab_queue %}<a class="btn btn-secondary" href="/ui/lab"><i class="bi bi-clipboard2-pulse"></i>Лаборатория · {{ lab_queue }}</a>{% endif %}
+{% if 'batches:write' in perms %}<a class="btn btn-primary" href="/ui/receiving"><i class="bi bi-plus-lg"></i>Новая партия</a>{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="stat-grid" style="margin-bottom:16px">
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-truck"></i>Партий за сегодня</div>
+        <div class="stat-value">{{ today_count }}</div>
+        <div class="stat-sub">принято {{ accepted_count }} из {{ today_count }}</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-box-seam"></i>Поступило сырья</div>
+        <div class="stat-value">{{ '%.1f'|format(total_weight / 1000) }} <small>т</small></div>
+        <div class="stat-sub">{{ total_weight|num(0) }} кг · план 310 т</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-droplet-half"></i>Качество</div>
+        <div class="stat-value">{{ avg_fat if avg_fat is not none else '—' }} <small>% жир</small></div>
+        <div class="stat-sub">белок {{ avg_protein if avg_protein is not none else '—' }} %</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-cash-stack"></i>Начислено за день</div>
+        <div class="stat-value">{{ accrued_today|money }} <small>BYN</small></div>
+        <div class="stat-sub">долг поставщикам {{ debt_total|money }} BYN</div>
+    </div>
+</div>
+
+<div class="split-wide" style="margin-bottom:16px">
+    <div class="card">
+        <div class="card-head">
+            <h3><i class="bi bi-speedometer2"></i>Выполнение плана приёмки</h3>
+            <span class="hint card-actions">норматив 310 т в сутки</span>
+        </div>
+        <div class="card-body">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
+                <span class="tiny muted">Поступило {{ '%.1f'|format(total_weight / 1000) }} т</span>
+                <span class="strong num" style="font-size:16px">{{ completion }} %</span>
+            </div>
+            <div class="progress" style="height:8px"><span style="width: {{ [completion, 100]|min }}%"></span></div>
+
+            <div class="grid-2" style="margin-top:20px;gap:24px">
+                <div>
+                    <div class="tiny strong" style="text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:10px">Сортность</div>
+                    {% for row in grade_rows %}
+                    <div style="margin-bottom:9px">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
+                            <span class="tag grade-{{ row.grade }}">{{ row.grade }}</span>
+                            <span class="tiny num muted">{{ row.count }} · {{ row.pct }}%</span>
+                        </div>
+                        <div class="progress" style="height:4px"><span style="width: {{ row.pct }}%"></span></div>
+                    </div>
+                    {% else %}
+                    <div class="empty" style="padding:14px"><i class="bi bi-inbox"></i><p>Партий пока нет</p></div>
+                    {% endfor %}
+                </div>
+                <div>
+                    <div class="tiny strong" style="text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:10px">Статусы партий</div>
+                    {% for row in status_rows %}
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--line-2)">
+                        <span class="tag st-{{ row.status }}">{{ row.label }}</span>
+                        <span class="num strong">{{ row.count }}</span>
+                    </div>
+                    {% else %}
+                    <div class="empty" style="padding:14px"><i class="bi bi-inbox"></i><p>Нет данных</p></div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <h3><i class="bi bi-people"></i>Топ поставщиков</h3>
+            <span class="hint card-actions">14 дней</span>
+        </div>
+        <div class="card-body">
+            {% for s in supplier_rows %}
+            <div style="margin-bottom:11px">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+                    <span class="tiny strong" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%">{{ s.name }}</span>
+                    <span class="tiny num muted">{{ s.tonnes }} т</span>
+                </div>
+                <div class="progress" style="height:4px"><span style="width: {{ [s.pct, 100]|min }}%"></span></div>
+            </div>
+            {% else %}
+            <div class="empty"><i class="bi bi-people"></i><p>Нет данных за период</p></div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% if shift_compare %}
+<div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h3><i class="bi bi-arrow-left-right"></i>Сравнение смен</h3>
+        <a class="card-actions btn btn-secondary btn-sm" href="/ui/shift">Смена <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="card-body">
+        <div class="grid-2" style="gap:24px">
+            {% for s in shift_compare %}
+            <div>
+                <div class="tiny muted" style="text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">
+                    Смена {{ s.title }}{% if s.open %} · <span style="color:var(--green)">открыта</span>{% endif %}
+                </div>
+                <div style="display:flex;gap:28px;align-items:baseline">
+                    <div><span class="strong" style="font-size:22px">{{ s.count }}</span> <span class="tiny muted">партий</span></div>
+                    <div><span class="strong" style="font-size:22px">{{ s.tonnes }}</span> <span class="tiny muted">т</span></div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="card" style="margin-bottom:16px">
+    <div class="card-head">
+        <h3><i class="bi bi-graph-up-arrow"></i>Приёмка за 14 дней</h3>
+        <a class="card-actions btn btn-secondary btn-sm" href="/ui/analytics">Аналитика <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="card-body">
+        <div style="display:flex;align-items:flex-end;gap:8px;height:130px">
+            {% for d in chart_days %}
+            <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%"
+                 title="{{ d.label }}: {{ d.tonnes }} т">
+                <div class="tiny muted num" style="margin-bottom:4px;font-size:10px">{{ d.tonnes }}</div>
+                <div style="width:100%;max-width:40px;height: {{ [d.pct, 100]|min }}%;min-height:2px;background:var(--accent);opacity:.85;border-radius:3px 3px 0 0"></div>
+                <div class="tiny muted" style="margin-top:5px;font-size:10px">{{ d.label }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head">
+        <h3><i class="bi bi-clock-history"></i>Последние партии</h3>
+        <div class="card-actions">
+            <a href="/ui/receiving" class="btn btn-secondary btn-sm">Все партии <i class="bi bi-arrow-right"></i></a>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead>
+            <tr>
+                <th>Партия</th><th>Поставщик</th><th>Машина</th><th>Прибытие</th>
+                <th class="right">Физ. вес</th><th class="right">Зачёт</th>
+                <th>Жир / белок</th><th>Сорт</th><th>Статус</th><th></th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for b in recent %}
+            <tr>
+                <td class="mono strong">{{ b.batch_no }}</td>
+                <td>{{ b.supplier.name if b.supplier else '—' }}</td>
+                <td class="mono">{{ b.machine_number }}</td>
+                <td class="tiny muted nowrap">{{ b.arrival_datetime|dt }}</td>
+                <td class="right num">{{ b.physical_weight_kg|num(1) }}</td>
+                <td class="right num">{{ b.credited_weight_kg|num(1) }}</td>
+                <td class="tiny num">{{ b.fat_percent|num(2) }} / {{ b.protein_percent|num(2) }}</td>
+                <td>{% if b.grade %}<span class="tag grade-{{ b.grade }}">{{ b.grade }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+                <td><span class="tag st-{{ b.status }}">{{ status_labels.get(b.status, b.status) }}</span></td>
+                <td class="right"><a class="btn btn-secondary btn-sm" href="/ui/batches/{{ b.id }}">Открыть</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10"><div class="empty"><i class="bi bi-truck"></i><p>Партий пока нет — начните с регистрации приёмки</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ru" data-theme="{{ theme|default('light') }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Учёт поставок сырья{% endblock %} · Сморгонские молочные продукты</title>
+    <script>
+        // Тема применяется до отрисовки — без «мигания» белым
+        (function () {
+            try {
+                var saved = localStorage.getItem('milk_theme');
+                var match = document.cookie.match(/(?:^|; )milk_theme=([^;]+)/);
+                var theme = saved || (match ? decodeURIComponent(match[1]) : null);
+                if (theme === 'dark' || theme === 'hacker' || theme === 'light') {
+                    document.documentElement.setAttribute('data-theme', theme);
+                }
+            } catch (e) { /* приватный режим — игнорируем */ }
+        })();
+    </script>
+    <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+    <link href="/static/vendor/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="/static/css/app.css" rel="stylesheet">
+    <link href="/static/css/theme.css" rel="stylesheet">
+    <link rel="manifest" href="/static/manifest.webmanifest">
+    <meta name="theme-color" content="#0f5a46">
+</head>
+<body>
+<a class="skip-link" href="#main">Перейти к содержимому</a>
+{% macro nav(href, icon, label, badge=None, perm=None) -%}
+    {% if perm is none or perm in perms %}
+    <a class="nav-item {% if request.url.path == href or (href != '/ui' and request.url.path.startswith(href)) %}active{% endif %}" href="{{ href }}">
+        <i class="bi bi-{{ icon }}"></i><span>{{ label }}</span>
+        {% if badge %}<span class="nav-count">{{ badge }}</span>{% endif %}
+    </a>
+    {% endif %}
+{%- endmacro %}
+
+<div class="shell">
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <div class="brand-mark"><i class="bi bi-droplet-half"></i></div>
+            <div>
+                <div class="brand-title">Сморгонские<br>молочные</div>
+                <div class="brand-sub">учёт поставок сырья</div>
+            </div>
+        </div>
+
+        <div class="nav-group">
+            <div class="nav-group-title">Смена</div>
+            <div class="nav-items">
+                {{ nav('/ui', 'grid-1x2', 'Обзор') }}
+                {{ nav('/ui/receiving', 'truck', 'Приёмка', open_batches or None, 'batches:read') }}
+                {{ nav('/ui/scan', 'upc-scan', 'Сканер', None, 'batches:read') }}
+                {{ nav('/ui/board', 'display', 'Табло цеха', None, 'batches:read') }}
+                {{ nav('/ui/shift', 'clock-history', 'Смена', None, 'batches:read') }}
+                {{ nav('/ui/lab', 'clipboard2-pulse', 'Лаборатория', lab_queue or None, 'batches:read') }}
+            </div>
+        </div>
+
+        <div class="nav-group">
+            <div class="nav-group-title">Учёт</div>
+            <div class="nav-items">
+                {{ nav('/ui/economics', 'calculator', 'Расчёты', None, 'acceptances:read') }}
+                {{ nav('/ui/plan', 'calendar-check', 'План приёмки', None, 'acceptances:read') }}
+                {{ nav('/ui/suppliers', 'people', 'Поставщики', None, 'suppliers:read') }}
+                {{ nav('/ui/production', 'box-seam', 'Продукция', None, 'production:read') }}
+                {{ nav('/ui/traceability', 'diagram-3', 'Прослеживаемость', None, 'batches:read') }}
+            </div>
+        </div>
+
+        <div class="nav-group">
+            <div class="nav-group-title">Анализ</div>
+            <div class="nav-items">
+                {{ nav('/ui/reports', 'bar-chart-line', 'Отчёты', None, 'reports:read') }}
+                {{ nav('/ui/analytics', 'graph-up-arrow', 'Аналитика', None, 'reports:read') }}
+                {{ nav('/ui/metrics', 'stopwatch', 'Метрики процесса', None, 'reports:read') }}
+                {{ nav('/ui/integrations', 'arrow-left-right', 'Интеграции', None, 'integrations:read') }}
+            </div>
+        </div>
+
+        <div class="nav-group">
+            <div class="nav-group-title">Администратор</div>
+            <div class="nav-items">
+                {{ nav('/ui/norms', 'sliders2', 'Нормы качества', None, 'norms:read') }}
+                {{ nav('/ui/users', 'person-gear', 'Пользователи', None, 'users:read') }}
+                {{ nav('/ui/audit', 'shield-check', 'Журнал аудита', None, 'audit:read') }}
+                {{ nav('/ui/backups', 'archive', 'Резервные копии', None, 'users:write') }}
+                {{ nav('/ui/system', 'heart-pulse', 'Состояние системы', None, 'users:write') }}
+                {{ nav('/ui/sessions', 'person-badge', 'Сессии и входы', None, 'users:write') }}
+                {{ nav('/ui/import', 'upload', 'Импорт Excel', None, 'suppliers:read') }}
+            </div>
+        </div>
+
+        <div class="sidebar-foot">
+            <div class="who">
+                <div class="who-avatar">{{ user.initials }}</div>
+                <div style="min-width:0">
+                    <div class="who-name text-truncate">{{ user.full_name }}</div>
+                    <div class="who-role">{{ role_label }}</div>
+                </div>
+            </div>
+            <a class="btn btn-ghost btn-sm btn-block" href="/ui/profile/notifications"
+               style="margin-bottom:6px"><i class="bi bi-envelope-at"></i>Мои уведомления</a>
+            <form method="post" action="/ui/logout">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn btn-secondary btn-sm btn-block" type="submit">
+                    <i class="bi bi-box-arrow-right"></i>Выйти
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="main" id="main">
+        <header class="topbar">
+            <button class="hamburger" type="button" id="navToggle" aria-label="Меню">
+                <i class="bi bi-list"></i>
+            </button>
+            <div class="topbar-titles">
+                <div class="crumbs">
+                    <a href="/ui">Рабочее место</a>
+                    <span class="sep">/</span>
+                    <span>{{ self.title() }}</span>
+                </div>
+                <h1>{% block heading %}{{ self.title() }}{% endblock %}</h1>
+            </div>
+            <div class="topbar-spacer"></div>
+            {% block actions %}{% endblock %}
+            <div class="theme-switch" id="themeSwitch" title="Тема оформления">
+                <button type="button" data-theme-value="light" aria-label="Светлая тема" title="Светлая"><i class="bi bi-sun"></i></button>
+                <button type="button" data-theme-value="dark" aria-label="Тёмная тема" title="Тёмная"><i class="bi bi-moon-stars"></i></button>
+                <button type="button" data-theme-value="hacker" aria-label="Тема хакер" title="Хакер"><i class="bi bi-terminal"></i></button>
+            </div>
+            <div class="presence" id="presence" data-since="{{ session_since }}"
+                 title="Вход в систему: {{ session_login_time }} · время в сети считается с момента входа">
+                <span class="presence-dot" id="presenceDot"></span>
+                <span class="presence-label" id="presenceLabel">в сети</span>
+                <span class="presence-sep">·</span>
+                <span class="presence-since">вход {{ session_login_time }}</span>
+                <span class="presence-sep presence-sep-2">·</span>
+                <span class="presence-timer" id="presenceTimer">00:00:00</span>
+            </div>
+            <span class="chip"><i class="bi bi-calendar3"></i>{{ today }}</span>
+        </header>
+
+        <div class="page">
+            {% if flash_ok or flash_err %}
+            <div class="flash">
+                {% if flash_ok %}
+                <div class="alert alert-ok" data-autohide="6000"><i class="bi bi-check-circle"></i><div>{{ flash_ok }}</div></div>
+                {% endif %}
+                {% if flash_err %}
+                <div class="alert alert-err"><i class="bi bi-exclamation-triangle"></i><div>{{ flash_err }}</div></div>
+                {% endif %}
+            </div>
+            {% endif %}
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+</div>
+<script src="/static/vendor/bootstrap.bundle.min.js"></script>
+<script>
+    // Автоскрытие успешных уведомлений
+    document.querySelectorAll('[data-autohide]').forEach(function (el) {
+        var delay = parseInt(el.dataset.autohide, 10) || 6000;
+        setTimeout(function () { el.style.transition = 'opacity .4s'; el.style.opacity = '0';
+            setTimeout(function () { el.remove(); }, 420); }, delay);
+    });
+
+    // Мобильное меню
+    (function () {
+        var toggle = document.getElementById('navToggle');
+        if (!toggle) { return; }
+        toggle.addEventListener('click', function () { document.body.classList.toggle('nav-open'); });
+        document.addEventListener('click', function (event) {
+            if (!document.body.classList.contains('nav-open')) { return; }
+            var sidebar = document.getElementById('sidebar');
+            if (sidebar && !sidebar.contains(event.target) && event.target !== toggle) {
+                document.body.classList.remove('nav-open');
+            }
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') { document.body.classList.remove('nav-open'); }
+        });
+    })();
+
+    // Переключение темы: светлая / тёмная / хакер
+    (function () {
+        var root = document.documentElement;
+        var box = document.getElementById('themeSwitch');
+        if (!box) { return; }
+        var buttons = Array.prototype.slice.call(box.querySelectorAll('button[data-theme-value]'));
+
+        function mark(theme) {
+            buttons.forEach(function (b) {
+                b.classList.toggle('active', b.dataset.themeValue === theme);
+            });
+        }
+
+        function apply(theme, persist) {
+            root.setAttribute('data-theme', theme);
+            mark(theme);
+            if (!persist) { return; }
+            try { localStorage.setItem('milk_theme', theme); } catch (e) { /* игнорируем */ }
+            document.cookie = 'milk_theme=' + theme + '; path=/; max-age=31536000; samesite=lax';
+        }
+
+        apply(root.getAttribute('data-theme') || 'light', false);
+        buttons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                apply(button.dataset.themeValue, true);
+            });
+        });
+    })();
+
+    // Индикатор присутствия: зелёный — в сети, красный — нет; рядом таймер сеанса
+    (function () {
+        var box = document.getElementById('presence');
+        if (!box) { return; }
+        var dot = document.getElementById('presenceDot');
+        var label = document.getElementById('presenceLabel');
+        var timer = document.getElementById('presenceTimer');
+
+        var since = parseInt(box.dataset.since, 10) * 1000;
+        if (!since || isNaN(since)) { since = Date.now(); }
+
+        function pad(n) { return String(n).padStart(2, '0'); }
+
+        function render() {
+            var total = Math.max(0, Math.floor((Date.now() - since) / 1000));
+            var d = Math.floor(total / 86400);
+            var h = Math.floor((total % 86400) / 3600);
+            var m = Math.floor((total % 3600) / 60);
+            var s = total % 60;
+            timer.textContent = d > 0 ? d + ' д ' + pad(h) + ':' + pad(m) + ':' + pad(s)
+                                      : pad(h) + ':' + pad(m) + ':' + pad(s);
+        }
+
+        function setOnline(online) {
+            dot.classList.toggle('offline', !online);
+            dot.classList.toggle('online', online);
+            label.textContent = online ? 'в сети' : 'не в сети';
+            box.classList.toggle('is-offline', !online);
+        }
+
+        function ping() {
+            if (!navigator.onLine) { setOnline(false); return; }
+            fetch('/health', { cache: 'no-store' })
+                .then(function (r) { setOnline(r.ok); })
+                .catch(function () { setOnline(false); });
+        }
+
+        render();
+        setInterval(render, 1000);
+        setOnline(navigator.onLine);
+        ping();
+
+        window.addEventListener('online', function () { setOnline(true); ping(); });
+        window.addEventListener('offline', function () { setOnline(false); });
+        setInterval(ping, 45000);
+    })();
+</script>
+<div class="modal fade" id="searchModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="card-head" style="border-bottom:1px solid var(--line-2)">
+                <h3 style="margin:0"><i class="bi bi-search"></i>Поиск по системе</h3>
+                <span class="card-actions hint"><kbd>Ctrl</kbd>+<kbd>K</kbd></span>
+            </div>
+            <div class="card-body" style="padding-bottom:8px">
+                <input class="form-control" id="globalSearchInput" placeholder="Партия, машина, поставщик, акт, квитанция…" autocomplete="off">
+                <div id="globalSearchResults" style="margin-top:10px;max-height:360px;overflow:auto"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% block extra_scripts %}{% endblock %}
+<script>
+    // PWA: установка на телефон, офлайн-оболочка
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/static/sw.js').catch(function () { /* офлайн-режим недоступен */ });
+        });
+    }
+</script>
+<script>
+    // Глобальный поиск: Ctrl+K
+    (function () {
+        var modalEl = document.getElementById('searchModal');
+        if (!modalEl || !window.bootstrap) { return; }
+        var modal = new bootstrap.Modal(modalEl);
+        var input = document.getElementById('globalSearchInput');
+        var results = document.getElementById('globalSearchResults');
+        var timer = null;
+
+        function render(data) {
+            if (!data.groups || !data.groups.length) {
+                results.innerHTML = '<div class="empty" style="padding:16px"><i class="bi bi-search"></i><p>Ничего не найдено</p></div>';
+                return;
+            }
+            var html = '';
+            data.groups.forEach(function (group) {
+                html += '<div class="tiny strong muted" style="text-transform:uppercase;letter-spacing:.07em;margin:8px 0 4px">' + group.title + '</div>';
+                group.items.forEach(function (item) {
+                    html += '<a href="' + item.url + '" style="display:block;padding:8px 10px;border-radius:8px;color:var(--ink)">'
+                          + '<div style="font-weight:600">' + item.title + '</div>'
+                          + '<div class="tiny muted">' + item.subtitle + '</div></a>';
+                });
+            });
+            results.innerHTML = html;
+        }
+
+        function search() {
+            var q = input.value.trim();
+            if (q.length < 2) { results.innerHTML = ''; return; }
+            fetch('/api/search?q=' + encodeURIComponent(q))
+                .then(function (r) { return r.json(); })
+                .then(render)
+                .catch(function () {});
+        }
+
+        input.addEventListener('input', function () {
+            if (timer) { clearTimeout(timer); }
+            timer = setTimeout(search, 220);
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                modal.show();
+                setTimeout(function () { input.focus(); input.select(); }, 150);
+            }
+        });
+
+        modalEl.addEventListener('shown.bs.modal', function () { input.focus(); });
+    })();
+</script>
+</body>
+</html>

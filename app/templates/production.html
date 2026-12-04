@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Продукция{% endblock %}
+{% block heading %}Партии готовой продукции{% endblock %}
+{% block subtitle %}Связь выработанной продукции с партиями принятого сырья — для прослеживаемости и ветконтроля{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-xl-4">
+        {% if 'production:write' in perms %}
+        <div class="card-ui">
+            <div class="card-head"><h2><i class="bi bi-box-seam me-2 text-primary"></i>Новая партия продукции</h2></div>
+            <div class="card-body">
+                <form method="post" action="/ui/production">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="mb-2">
+                        <label class="form-label">Номер партии <span class="text-danger">*</span></label>
+                        <input class="form-control mono" name="batch_number" required placeholder="2026-ПРОД-001">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Наименование продукции <span class="text-danger">*</span></label>
+                        <input class="form-control" name="product_name" required placeholder="Молоко пастеризованное 3,2 %, 1 л">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label">Дата выработки</label>
+                            <input class="form-control" type="date" name="production_date" value="{{ today_iso }}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Линия</label>
+                            <input class="form-control" name="line" placeholder="Линия №1">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Количество, кг <span class="text-danger">*</span></label>
+                        <input class="form-control num" name="quantity_kg" required inputmode="decimal" placeholder="4000">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Использованное сырьё</label>
+                        <select class="form-select" name="raw_batch_ids" multiple size="6">
+                            {% for b in raw_batches %}
+                            <option value="{{ b.id }}">{{ b.batch_no }} · {{ b.supplier.name if b.supplier else '' }} · {{ b.grade or '—' }} · {{ b.physical_weight_kg|num(0) }} кг</option>
+                            {% endfor %}
+                        </select>
+                        <div class="input-hint">Удерживайте Ctrl для выбора нескольких партий</div>
+                    </div>
+                    <button class="btn btn-primary w-100" type="submit"><i class="bi bi-plus-lg me-1"></i>Зарегистрировать партию</button>
+                </form>
+            </div>
+        </div>
+        {% else %}
+        <div class="card-ui">
+            <div class="card-head"><h2><i class="bi bi-eye me-2 text-secondary"></i>Режим просмотра</h2></div>
+            <div class="card-body tiny text-muted-2">Регистрация партий продукции доступна администратору.</div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-xl-8">
+        <div class="card-ui">
+            <div class="card-head">
+                <h2><i class="bi bi-boxes me-2 text-primary"></i>Выработанная продукция</h2>
+                <span class="hint">{{ products|length }} партий</span>
+            </div>
+            <div class="table-wrap">
+                <table class="table-ui">
+                    <thead><tr><th>Номер</th><th>Продукция</th><th>Дата</th><th>Линия</th><th class="text-end">Кол-во, кг</th><th></th></tr></thead>
+                    <tbody>
+                    {% for p in products %}
+                    <tr>
+                        <td class="mono fw-semibold">{{ p.batch_number }}</td>
+                        <td>{{ p.product_name }}</td>
+                        <td class="tiny">{{ p.production_date|d }}</td>
+                        <td class="tiny">{{ p.line or '—' }}</td>
+                        <td class="text-end num">{{ p.quantity_kg|num(1) }}</td>
+                        <td><a class="btn btn-soft btn-sm" href="/ui/traceability?product_batch_id={{ p.id }}">Сырьё</a></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6"><div class="empty-state"><span class="emoji">📦</span>Партий продукции пока нет</div></td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

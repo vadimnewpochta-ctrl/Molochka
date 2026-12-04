@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Состояние системы{% endblock %}
+{% block heading %}Состояние системы{% endblock %}
+{% block subtitle %}База, архив WAL, копии, очередь обменов и политика хранения{% endblock %}
+
+{% block content %}
+<div class="stat-grid" style="margin-bottom:16px">
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-database"></i>Размер базы</div>
+        <div class="stat-value">{{ db_size_mb }} <small>МБ</small></div>
+        <div class="stat-sub">PostgreSQL, milk_supply</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-archive"></i>Архив WAL</div>
+        <div class="stat-value">{{ wal_files }} <small>файлов</small></div>
+        <div class="stat-sub">{{ wal_size_mb }} МБ</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-arrow-left-right"></i>Очередь обменов</div>
+        <div class="stat-value">{{ pending }}</div>
+        <div class="stat-sub">ошибок: {{ failed }}</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-shield-check"></i>Записей аудита</div>
+        <div class="stat-value">{{ audit_count }}</div>
+        <div class="stat-sub">версия {{ version }}</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-archive"></i>Последние резервные копии</h3></div>
+        <div class="table-wrap">
+            <table class="grid">
+                <thead><tr><th>Файл</th><th>Создана</th><th class="right">КБ</th></tr></thead>
+                <tbody>
+                {% for b in backups %}
+                <tr>
+                    <td class="mono tiny">{{ b.name }}</td>
+                    <td class="tiny muted">{{ b.created_at|dt }}</td>
+                    <td class="right num">{{ b.size_kb }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3"><div class="empty"><i class="bi bi-archive"></i><p>Копий нет</p></div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-recycle"></i>Политика хранения</h3></div>
+        <div class="card-body">
+            <table class="kv">
+                <tr><td>Журнал аудита</td><td>{{ retention_audit }} дней</td></tr>
+                <tr><td>Журнал интеграций</td><td>{{ retention_integration }} дней</td></tr>
+                <tr><td>Резервные копии</td><td>30 дней (backup.ps1)</td></tr>
+            </table>
+            <form method="post" action="/ui/system/cleanup" style="margin-top:14px">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label>Удалить записи старше, дней</label>
+                <div class="btn-row" style="margin-top:6px">
+                    <input class="form-control" type="number" name="days" value="{{ retention_audit }}" min="30" max="3650" style="max-width:140px">
+                    <button class="btn btn-secondary" type="submit"
+                            onclick="return confirm('Удалить старые записи аудита и интеграций?')">
+                        <i class="bi bi-trash3"></i>Выполнить очистку
+                    </button>
+                </div>
+                <div class="hint">Очистка журнала аудита — контролируемая операция: триггер append-only отключается на время и включается обратно, действие фиксируется в аудите.</div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+    <div class="card-head"><h3><i class="bi bi-heart-pulse"></i>Служба</h3></div>
+    <div class="card-body">
+        <table class="kv">
+            <tr><td>Приложение</td><td>dsh milk supply {{ version }}</td></tr>
+            <tr><td>Служба Windows</td><td class="mono">MilkSupply (Automatic)</td></tr>
+            <tr><td>Порт</td><td class="mono">8000</td></tr>
+            <tr><td>Метрики</td><td><a href="/metrics" target="_blank">/metrics</a></td></tr>
+            <tr><td>Проверка</td><td><a href="/health" target="_blank">/health</a></td></tr>
+        </table>
+    </div>
+</div>
+{% endblock %}

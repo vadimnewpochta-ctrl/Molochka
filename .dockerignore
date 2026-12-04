@@ -1,0 +1,12 @@
+.venv
+pgdata
+backups
+logs
+*.db
+*.dump
+.env
+.git
+__pycache__
+**/__pycache__
+.pytest_cache
+docs/Приложения/images

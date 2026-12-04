@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Двухфакторная аутентификация{% endblock %}
+{% block heading %}Двухфакторная аутентификация{% endblock %}
+{% block subtitle %}Дополнительная защита учётной записи{{ ' — ' ~ user.login }}{% endblock %}
+
+{% block actions %}
+<a class="btn btn-secondary" href="/ui/users"><i class="bi bi-arrow-left"></i>К пользователям</a>
+{% endblock %}
+
+{% block content %}
+<div class="split">
+    <div class="card">
+        <div class="card-head">
+            <h3><i class="bi bi-shield-lock"></i>Статус</h3>
+            <div class="card-actions">
+                {% if user.totp_enabled %}<span class="tag st-success">включена</span>
+                {% else %}<span class="tag st-skipped">выключена</span>{% endif %}
+            </div>
+        </div>
+        <div class="card-body">
+            {% if user.totp_enabled %}
+            <p class="tiny muted" style="margin-top:0">При входе система попросит код из приложения-аутентификатора
+                (Google Authenticator, Aegis, 1Password и подобные).</p>
+            <form method="post" action="/ui/profile/2fa/disable">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label>Пароль для отключения</label>
+                <input class="form-control" type="password" name="password" required style="margin-bottom:12px">
+                <button class="btn btn-danger-ghost" type="submit"><i class="bi bi-shield-x"></i>Отключить 2FA</button>
+            </form>
+            {% else %}
+            <ol class="tiny muted" style="padding-left:18px;margin:0 0 12px">
+                <li>Откройте приложение-аутентификатор.</li>
+                <li>Отсканируйте QR-код справа либо введите ключ вручную.</li>
+                <li>Введите шестизначный код ниже и нажмите «Включить».</li>
+            </ol>
+            <form method="post" action="/ui/profile/2fa/enable">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label>Код из приложения</label>
+                <input class="form-control mono" name="code" inputmode="numeric" maxlength="6" required
+                       placeholder="000000" style="margin-bottom:12px;letter-spacing:.3em;font-size:18px;text-align:center">
+                <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Включить 2FA</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div>
+        {% if not user.totp_enabled %}
+        <div class="card">
+            <div class="card-head"><h3><i class="bi bi-qr-code"></i>QR-код</h3></div>
+            <div class="card-body" style="text-align:center">
+                {% if qr_svg %}
+                <div style="width:200px;height:200px;margin:0 auto;background:#fff;padding:8px;border-radius:12px;border:1px solid var(--line)">{{ qr_svg|safe }}</div>
+                {% else %}
+                <div class="empty"><i class="bi bi-qr-code"></i><p>QR-код недоступен</p></div>
+                {% endif %}
+                <div class="hint" style="margin-top:10px">Ключ для ручного ввода:</div>
+                <div class="mono" style="word-break:break-all;margin-top:4px">{{ secret }}</div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card" style="margin-top:16px">
+            <div class="card-head"><h3><i class="bi bi-lightbulb"></i>Зачем это нужно</h3></div>
+            <div class="card-body tiny muted">
+                <p style="margin:0 0 6px">2FA защищает даже при утечке пароля: без кода с телефона войти нельзя.</p>
+                <p style="margin:0">Рекомендуется для администратора и бухгалтерии. Код обновляется каждые 30 секунд,
+                    часы телефона должны быть синхронизированы.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

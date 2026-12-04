@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Сессии и входы{% endblock %}
+{% block heading %}Сессии и входы{% endblock %}
+{% block subtitle %}Кто в системе и история попыток входа{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h3><i class="bi bi-person-check"></i>Активные сессии</h3><span class="hint card-actions">{{ sessions|length }}</span></div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th>Пользователь</th><th>Вход</th><th>IP</th><th>Устройство</th><th>Действует до</th><th></th></tr></thead>
+            <tbody>
+            {% for s in sessions %}
+            {% set account = users.get(s.user_id) %}
+            <tr>
+                <td class="strong">{{ account.login if account else s.user_id }}</td>
+                <td class="tiny muted">{{ s.created_at|dt }}</td>
+                <td class="mono tiny">{{ s.ip_address or '—' }}</td>
+                <td class="tiny muted" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (s.user_agent or '—')[:90] }}</td>
+                <td class="tiny muted">{{ s.expires_at|dt }}</td>
+                <td class="right">
+                    <form method="post" action="/ui/sessions/{{ s.id }}/revoke">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="btn btn-danger-ghost btn-sm" type="submit"
+                                onclick="return confirm('Завершить эту сессию? Пользователю придётся войти снова.')">
+                            <i class="bi bi-box-arrow-right"></i>Завершить
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6"><div class="empty"><i class="bi bi-person-check"></i><p>Активных сессий нет</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h3><i class="bi bi-journal-text"></i>Журнал входов</h3><span class="hint card-actions">последние {{ events|length }}</span></div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th>Время</th><th>Логин</th><th>Результат</th><th>IP</th><th>Устройство</th></tr></thead>
+            <tbody>
+            {% for e in events %}
+            <tr>
+                <td class="tiny muted">{{ e.created_at|dt }}</td>
+                <td class="mono">{{ e.login }}</td>
+                <td>{% if e.success %}<span class="tag st-success">успешно</span>{% else %}<span class="tag st-returned">отказ</span>{% endif %}</td>
+                <td class="mono tiny">{{ e.ip_address or '—' }}</td>
+                <td class="tiny muted" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ (e.user_agent or '—')[:90] }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5"><div class="empty"><i class="bi bi-journal"></i><p>Записей нет</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

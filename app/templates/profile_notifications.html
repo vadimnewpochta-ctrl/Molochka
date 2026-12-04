@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Мои уведомления{% endblock %}
+{% block heading %}Мои уведомления{% endblock %}
+{% block subtitle %}Личная почта и события, о которых вы хотите знать{% endblock %}
+
+{% block content %}
+<div class="split">
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-envelope-at"></i>Почта для уведомлений</h3></div>
+        <div class="card-body">
+            <form method="post" action="/ui/profile/notifications">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label class="field">
+                    <span class="field-label">Ваша электронная почта</span>
+                    <input class="input" type="email" name="email" value="{{ email }}"
+                           placeholder="например, ivanov@company.by">
+                    <span class="hint">Письма приходят с адреса системы (ящик в настройках SMTP).
+                        Оставьте поле пустым, чтобы отключить личные письма.</span>
+                </label>
+
+                <label class="field">
+                    <span class="field-label">Telegram chat_id (необязательно)</span>
+                    <input class="input" type="text" name="telegram_chat_id"
+                           value="{{ row.telegram_chat_id if row and row.telegram_chat_id else '' }}"
+                           placeholder="например, 123456789">
+                    <span class="hint">Узнать свой chat_id можно у бота @userinfobot. Уведомления приходят
+                        лично вам, не в общий чат.</span>
+                </label>
+
+                <div class="field-label" style="margin-top:14px">Какие события присылать</div>
+                <div style="display:grid;gap:8px;margin-top:6px">
+                    {% for key, label in events.items() %}
+                    <label class="check-row">
+                        <input class="form-check-input" type="checkbox" name="{{ key }}"
+                               {% if row and row.events and row.events.get(key) %}checked{% endif %}>
+                        <span>{{ label }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+
+                <div class="form-actions" style="margin-top:16px">
+                    <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Сохранить</button>
+                </div>
+            </form>
+
+            <form method="post" action="/ui/profile/notifications/test" style="margin-top:12px">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button class="btn btn-secondary" type="submit"
+                        {% if not email %}disabled title="Сначала укажите почту"{% endif %}>
+                    <i class="bi bi-send"></i>Отправить тестовое письмо
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-info-circle"></i>Как это работает</h3></div>
+        <div class="card-body">
+            <p class="tiny muted">Уведомления приходят на указанную почту, если на сервере настроен
+                почтовый ящик отправителя. Личные письма не зависят от общего адреса из настроек —
+                можно получать только нужные события.</p>
+            <div style="margin-top:12px">
+                <div class="tiny muted">Общие каналы сервера</div>
+                <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+                    <span class="tag {{ 'st-success' if channels.telegram else 'st-returned' }}">
+                        <i class="bi bi-telegram"></i>Telegram {{ 'подключён' if channels.telegram else 'не настроен' }}
+                    </span>
+                    <span class="tag {{ 'st-success' if channels.email else 'st-returned' }}">
+                        <i class="bi bi-envelope"></i>Почта {{ 'подключена' if channels.email else 'не настроена' }}
+                    </span>
+                </div>
+            </div>
+            <p class="tiny muted" style="margin-top:14px">PDF-вложения приходят к расхождениям и к сводке
+                закрытой смены. Если письма не доходят — проверьте папку «Спам».</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

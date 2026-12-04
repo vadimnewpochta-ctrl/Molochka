@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Отчёты{% endblock %}
+{% block heading %}Отчётность{% endblock %}
+{% block subtitle %}Реестры поставок, качество, взаиморасчёты и прослеживаемость с выгрузкой в Excel и PDF{% endblock %}
+
+{% block content %}
+<div class="card-ui mb-3">
+    <div class="card-head"><h2><i class="bi bi-funnel me-2 text-primary"></i>Параметры выгрузки</h2></div>
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+                <label class="form-label">С даты</label>
+                <input class="form-control form-control-sm" type="date" id="fFrom">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label">По дату</label>
+                <input class="form-control form-control-sm" type="date" id="fTo">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label">Поставщик</label>
+                <select class="form-select form-select-sm" id="fSupplier">
+                    <option value="">Все поставщики</option>
+                    {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label">Сорт</label>
+                <select class="form-select form-select-sm" id="fGrade">
+                    <option value="">Все сорта</option>
+                    <option value="экстра">экстра</option>
+                    <option value="высший">высший</option>
+                    <option value="первый">первый</option>
+                    <option value="несортовое">несортовое</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label">Район</label>
+                <select class="form-select form-select-sm" id="fRegion">
+                    <option value="">Все районы</option>
+                    {% for r in regions %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-1">
+                <button class="btn btn-soft btn-sm w-100" type="button" onclick="resetFilters()" title="Сбросить"><i class="bi bi-x-circle"></i></button>
+            </div>
+        </div>
+        <div class="tiny text-muted-2 mt-2">
+            Фильтры применяются к ссылкам отчётов ниже (JSON / Excel / PDF).
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    {% for c in cards %}
+    <div class="col-md-6 col-xl-4">
+        <div class="card-ui h-100">
+            <div class="card-body d-flex flex-column">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <div class="kpi-icon" style="--kpi-color:#2563eb;margin:0;background:var(--accent-bg);color:var(--accent)">
+                        <i class="bi bi-{{ c.icon }}"></i>
+                    </div>
+                    <h2 class="h6 mb-0 fw-bold">{{ c.title }}</h2>
+                </div>
+                <p class="tiny text-muted-2 flex-grow-1 mb-3">{{ c.desc }}</p>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-soft btn-sm flex-fill report-link" data-key="{{ c.key }}" data-format="json" href="#"><i class="bi bi-braces"></i> JSON</a>
+                    <a class="btn btn-soft btn-sm flex-fill report-link" data-key="{{ c.key }}" data-format="excel" href="#"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+                    <a class="btn btn-soft btn-sm flex-fill report-link" data-key="{{ c.key }}" data-format="pdf" href="#"><i class="bi bi-filetype-pdf"></i> PDF</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card-ui mt-3">
+    <div class="card-head"><h2><i class="bi bi-shield-check me-2 text-success"></i>Экспорт для ветеринарного контроля</h2></div>
+    <div class="card-body d-flex flex-wrap gap-2">
+        <a class="btn btn-soft btn-sm vet-link" data-format="csv" href="#"><i class="bi bi-filetype-csv"></i> CSV</a>
+        <a class="btn btn-soft btn-sm vet-link" data-format="xml" href="#"><i class="bi bi-filetype-xml"></i> XML</a>
+        <a class="btn btn-soft btn-sm vet-link" data-format="json" href="#"><i class="bi bi-braces"></i> JSON</a>
+        <span class="tiny text-muted-2 align-self-center ms-2">Данные партий с показателями качества для ветеринарной службы</span>
+    </div>
+</div>
+
+<script>
+    function queryString() {
+        const p = new URLSearchParams();
+        const f = {date_from: 'fFrom', date_to: 'fTo', supplier_id: 'fSupplier', grade: 'fGrade', region: 'fRegion'};
+        for (const [key, id] of Object.entries(f)) {
+            const v = document.getElementById(id).value;
+            if (v) p.set(key, v);
+        }
+        return p;
+    }
+    function refreshLinks() {
+        const q = queryString();
+        document.querySelectorAll('.report-link').forEach(a => {
+            const p = new URLSearchParams(q);
+            p.set('format', a.dataset.format);
+            a.href = '/api/reports/' + a.dataset.key + '?' + p.toString();
+        });
+        document.querySelectorAll('.vet-link').forEach(a => {
+            const p = new URLSearchParams(q);
+            p.set('format', a.dataset.format);
+            a.href = '/api/reports/vet/export?' + p.toString();
+        });
+    }
+    function resetFilters() {
+        ['fFrom','fTo','fSupplier','fGrade','fRegion'].forEach(id => document.getElementById(id).value = '');
+        refreshLinks();
+    }
+    document.querySelectorAll('#fFrom,#fTo,#fSupplier,#fGrade,#fRegion').forEach(el => el.addEventListener('change', refreshLinks));
+    refreshLinks();
+</script>
+
+<div class="card-ui mb-3">
+    <div class="card-head"><h2><i class="bi bi-file-earmark-zip me-2 text-primary"></i>Готовые выгрузки</h2></div>
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-6">
+                <form method="get" action="/ui/reports/monthly-package.zip" class="row g-2 align-items-end">
+                    <div class="col-auto">
+                        <label class="form-label">Месяц</label>
+                        <input class="form-control form-control-sm" type="month" name="month">
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-soft btn-sm" type="submit">
+                            <i class="bi bi-download"></i>Пакет для бухгалтерии (ZIP)
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="col-12 col-md-6">
+                <form method="get" action="/ui/reports/registry.xlsx" class="row g-2 align-items-end">
+                    <div class="col-auto">
+                        <label class="form-label">С</label>
+                        <input class="form-control form-control-sm" type="date" name="date_from">
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label">По</label>
+                        <input class="form-control form-control-sm" type="date" name="date_to">
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-soft btn-sm" type="submit">
+                            <i class="bi bi-file-earmark-excel"></i>Реестр в Excel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="hint mt-2">Пакет содержит акты, квитанции, реестр приёмки и сверку взаиморасчётов за месяц.</div>
+    </div>
+</div>
+{% endblock %}

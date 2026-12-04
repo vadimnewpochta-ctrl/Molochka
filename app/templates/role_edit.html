@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Права роли {{ row.label }}{% endblock %}
+{% block heading %}Права роли: {{ row.label }}{% endblock %}
+{% block subtitle %}Отметьте действия, доступные этой роли{% endblock %}
+
+{% block actions %}
+<a class="btn btn-secondary" href="/ui/users"><i class="bi bi-arrow-left"></i>К пользователям</a>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-head">
+        <h3><i class="bi bi-shield-lock"></i>Матрица прав</h3>
+        <span class="hint">{{ row.permissions|length }} из {{ all_permissions|length }} прав</span>
+    </div>
+    <div class="card-body">
+        {% if row.is_admin %}
+        <div class="alert alert-info"><i class="bi bi-info-circle"></i><div>Роль «Администратор» всегда имеет полный доступ, права не редактируются.</div></div>
+        {% else %}
+        <form method="post" action="/ui/roles/{{ row.role }}/permissions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="grid-2">
+                {% for p in all_permissions %}
+                <label style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-weight:500">
+                    <input class="form-check-input" type="checkbox" name="permissions" value="{{ p }}"
+                           {% if p in row.permissions %}checked{% endif %} style="margin-top:2px">
+                    <span>
+                        <span style="display:block">{{ permission_labels.get(p, p) }}</span>
+                        <code class="tiny muted">{{ p }}</code>
+                    </span>
+                </label>
+                {% endfor %}
+            </div>
+            <div class="btn-row" style="margin-top:16px">
+                <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Сохранить права</button>
+                <a class="btn btn-secondary" href="/ui/users">Отмена</a>
+            </div>
+            <div class="hint" style="margin-top:8px">Изменения фиксируются в журнале аудита и действуют на всех пользователей роли</div>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Резервные копии{% endblock %}
+{% block heading %}Резервные копии{% endblock %}
+{% block subtitle %}Дамп базы PostgreSQL · каталог {{ backup_dir }}{% endblock %}
+
+{% block actions %}
+<form method="post" action="/ui/backups/create">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-download"></i>Создать копию</button>
+</form>
+<form method="post" action="/ui/backups/send-email" style="display:inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-secondary" type="submit"><i class="bi bi-envelope-arrow-up"></i>Отправить копию на почту</button>
+</form>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-head">
+        <h3><i class="bi bi-archive"></i>Сохранённые копии</h3>
+        <span class="hint">{{ backups|length }} файлов</span>
+    </div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th>Файл</th><th>Создана</th><th class="right">Размер</th><th></th></tr></thead>
+            <tbody>
+            {% for b in backups %}
+            <tr>
+                <td class="mono">{{ b.name }}</td>
+                <td class="tiny muted">{{ b.created_at|dt }}</td>
+                <td class="right num">{{ b.size_kb }} КБ</td>
+                <td class="right">
+                    <a class="btn btn-secondary btn-sm" href="/ui/backups/{{ b.name }}"><i class="bi bi-download"></i>Скачать</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4"><div class="empty"><i class="bi bi-archive"></i><p>Копий пока нет — создайте первую</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+    <div class="card-head"><h3><i class="bi bi-info-circle"></i>Как это работает</h3></div>
+    <div class="card-body tiny muted">
+        <p style="margin:0 0 6px">Копия создаётся утилитой <code>pg_dump</code> в сжатом формате (<code>-Fc</code>), восстанавливается командой
+            <code>pg_restore -d milk_supply файл.dump</code>.</p>
+        <p style="margin:0 0 6px">Ежедневное копирование по расписанию: <code>backup.ps1</code> (Планировщик задач Windows), хранение — 30 дней.</p>
+        <p style="margin:0">Копии рекомендуется хранить на другом носителе: каталог на этом же сервере не защищает от отказа диска.</p>
+    </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+    <div class="card-head">
+        <h3><i class="bi bi-bell"></i>Уведомления</h3>
+        <div class="card-actions">
+            {% if channels.telegram %}<span class="tag st-success">Telegram</span>{% else %}<span class="tag st-skipped">Telegram не настроен</span>{% endif %}
+            {% if channels.email %}<span class="tag st-success">почта</span>{% else %}<span class="tag st-skipped">почта не настроена</span>{% endif %}
+        </div>
+    </div>
+    <div class="card-body">
+        <p class="tiny muted" style="margin-top:0">Оформление расхождения, возврат партии и сбои обмена с 1С отправляются в настроенные каналы.</p>
+        <form method="post" action="/ui/settings/notify-test">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-secondary btn-sm" type="submit"><i class="bi bi-send"></i>Отправить тестовое уведомление</button>
+        </form>
+        <div class="hint" style="margin-top:8px">Настройки — в <code>.env</code>: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, SMTP_HOST, NOTIFY_EMAIL_TO</div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,44 @@
+# Основные зависимости веб-приложения «Учёт поставок сырья»
+# Python 3.11+ (проверено на 3.11 и 3.15)
+
+# --- Веб-фреймворк и сервер ---
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9        # разбор form-data (OAuth2 Swagger, HTML-формы)
+
+# --- ORM, драйвер PostgreSQL, миграции ---
+sqlalchemy[asyncio]>=2.0.30
+asyncpg>=0.29                  # асинхронный драйвер PostgreSQL
+alembic>=1.13
+greenlet>=3.0                  # нужен SQLAlchemy для синхронных вызовов внутри asyncpg
+
+# --- Валидация и конфигурация ---
+pydantic>=2.7
+pydantic-settings>=2.3
+email-validator>=2.1          # опционально, для EmailStr в схемах
+
+# --- Аутентификация, пароли ---
+pyjwt>=2.8                    # JWT (HS256), без нативных расширений
+argon2-cffi>=23.1             # хеширование паролей (argon2id)
+
+# --- Шаблоны (UI) ---
+jinja2>=3.1
+markupsafe>=2.1
+
+# --- HTTP-клиент для интеграций и тестов ---
+httpx>=0.27
+
+# --- Отчёты ---
+openpyxl>=3.1                # Excel
+reportlab>=4.2               # PDF
+qrcode>=7.4                  # QR-код партии (SVG, без Pillow)
+python-barcode>=0.15         # штрихкод Code 128 для этикеток
+cryptography>=42             # генерация сертификата для HTTPS (deploy/gen_cert.py)
+pyotp>=2.9                   # двухфакторная аутентификация (TOTP)
+
+# --- Мониторинг ---
+prometheus-client>=0.20
+
+# --- Тесты ---
+pytest>=8.2
+pytest-asyncio>=0.23

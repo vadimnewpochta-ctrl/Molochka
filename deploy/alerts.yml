@@ -1,0 +1,74 @@
+# Правила алертов Prometheus для «Учёт поставок сырья».
+# Подключены в deploy/prometheus.yml (rule_files).
+#
+# Метрики приложения:
+#   milk_http_requests_total{method,endpoint,status}  — счётчик запросов
+#   milk_http_request_duration_seconds_bucket         — гистограмма длительности
+# Плюс стандартные process_* и up.
+
+groups:
+  - name: milk-supply-availability
+    rules:
+      - alert: MilkAppDown
+        expr: up{job="milk_app"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Приложение «Учёт поставок сырья» недоступно"
+          description: "Экземпляр {{ $labels.instance }} не отвечает более 2 минут. Проверьте службу MilkSupply и PostgreSQL."
+
+      - alert: MilkHighErrorRate
+        expr: |
+          sum(rate(milk_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(milk_http_requests_total[5m])) > 0.02
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Более 2 % ответов с ошибкой 5xx"
+          description: "Доля серверных ошибок {{ $value | humanizePercentage }} за 5 минут. Смотрите журнал приложения и integration_log."
+
+  - name: milk-supply-performance
+    rules:
+      - alert: MilkSlowRequests
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(milk_http_request_duration_seconds_bucket[5m])) by (le)
+          ) > 1.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Отклик приложения замедлился (p95 > 1,5 с)"
+          description: "Требование ТЗ — не более 2 с при пиковой приёмке. Проверьте нагрузку на PostgreSQL и количество соединений."
+
+      - alert: MilkRequestsStalled
+        expr: sum(rate(milk_http_requests_total[10m])) == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Нет запросов к приложению"
+          description: "Возможно, приёмка не ведётся или нарушен доступ к интерфейсу. Проверьте, идёт ли работа в цехе."
+
+  - name: milk-supply-integrations
+    rules:
+      # Число неудачных обменов растёт — внешняя система (1С/склад/счётчики) недоступна
+      - alert: MilkIntegrationFailures
+        expr: increase(milk_http_requests_total{endpoint=~"/api/integrations.*",status=~"5.."}[15m]) > 3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Серия ошибок интеграции (1С / склад / счётчики)"
+          description: "За 15 минут более 3 ошибок обмена. Проверьте доступность внешней системы и раздел «Интеграции» в интерфейсе; неудачные обмены повторяются автоматически."
+
+      - alert: MilkIntegrationRepeatedRetries
+        expr: increase(milk_http_requests_total{endpoint=~"/api/integration-log/.*/resend"}[30m]) > 5
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "Частые ручные повторы обменов"
+          description: "Пользователи многократно повторяют обмены вручную — вероятно, проблема на стороне внешней системы."

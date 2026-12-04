@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Учётная запись {{ account.login }}{% endblock %}
+{% block heading %}Учётная запись: {{ account.login }}{% endblock %}
+{% block subtitle %}Изменение данных, роли и пароля{% endblock %}
+
+{% block actions %}
+<a class="btn btn-secondary" href="/ui/users"><i class="bi bi-arrow-left"></i>К списку</a>
+{% endblock %}
+
+{% block content %}
+<div class="split">
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-person-gear"></i>Данные учётной записи</h3></div>
+        <div class="card-body">
+            <form method="post" action="/ui/users/{{ account.id }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                <div style="margin-bottom:10px">
+                    <label>Логин</label>
+                    <input class="form-control mono" value="{{ account.login }}" disabled>
+                    <div class="hint">Логин изменить нельзя — он используется в журнале аудита</div>
+                </div>
+
+                <div style="margin-bottom:10px">
+                    <label>ФИО <span style="color:var(--red)">*</span></label>
+                    <input class="form-control" name="full_name" value="{{ account.full_name }}" required>
+                </div>
+
+                <div style="margin-bottom:10px">
+                    <label>Роль</label>
+                    <select class="form-select" name="role">
+                        {% for r in roles %}
+                        <option value="{{ r }}" {% if account.role == r %}selected{% endif %}>{{ role_labels.get(r, r) }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="hint">Роль определяет доступные разделы и действия</div>
+                </div>
+
+                <div style="margin-bottom:14px">
+                    <label>Новый пароль</label>
+                    <input class="form-control" type="password" name="password" minlength="8" placeholder="оставьте пустым, чтобы не менять">
+                    <div class="hint">Не менее 8 символов. Смена пароля фиксируется в журнале аудита</div>
+                </div>
+
+                <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Сохранить изменения</button>
+            </form>
+        </div>
+    </div>
+
+    <div>
+        <div class="card">
+            <div class="card-head"><h3><i class="bi bi-info-circle"></i>Сведения</h3></div>
+            <div class="card-body">
+                <table class="kv">
+                    <tr><td>Логин</td><td class="mono">{{ account.login }}</td></tr>
+                    <tr><td>Роль</td><td>{{ role_labels.get(account.role, account.role) }}</td></tr>
+                    <tr><td>Статус</td><td>
+                        {% if account.is_active %}<span class="tag st-success">активен</span>
+                        {% else %}<span class="tag st-skipped">заблокирован</span>{% endif %}
+                    </td></tr>
+                    <tr><td>Создан</td><td>{{ account.created_at|dt }}</td></tr>
+                    <tr><td>Последний вход</td><td>{{ account.last_login_at|dt if account.last_login_at else '—' }}</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+            <div class="card-head"><h3><i class="bi bi-shield-exclamation"></i>Доступ</h3></div>
+            <div class="card-body">
+                <form method="post" action="/ui/users/{{ account.id }}/toggle">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn {{ 'btn-danger-ghost' if account.is_active else 'btn-secondary' }} btn-block" type="submit">
+                        <i class="bi bi-{{ 'lock' if account.is_active else 'unlock' }}"></i>
+                        {{ 'Заблокировать учётную запись' if account.is_active else 'Разблокировать учётную запись' }}
+                    </button>
+                </form>
+                <div class="hint" style="margin-top:8px">Блокировка не удаляет историю действий пользователя</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

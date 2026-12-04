@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <title>Этикетка партии {{ batch.batch_no }}</title>
+    <style>
+        @page { size: A6 landscape; margin: 7mm; }
+        * { box-sizing: border-box; }
+        body { font-family: "Segoe UI", Arial, sans-serif; margin: 0; color: #000; background: #fff; }
+        .toolbar { margin-bottom: 6mm; display: flex; gap: 8px; align-items: center; }
+        .toolbar button, .toolbar a {
+            font: 600 12px/1 "Segoe UI", Arial, sans-serif; padding: 8px 12px; border-radius: 6px;
+            border: 1px solid #999; background: #fff; color: #000; text-decoration: none; cursor: pointer;
+        }
+        .label {
+            width: 132mm; border: 1.2px solid #000; border-radius: 4mm; padding: 4mm 5mm;
+            display: flex; gap: 5mm;
+        }
+        .left { width: 32mm; flex: 0 0 32mm; text-align: center; }
+        .left img { width: 30mm; height: 30mm; display: block; }
+        .left .cap { font-size: 6.5pt; color: #333; margin-top: 1mm; }
+        .right { flex: 1; min-width: 0; }
+        .no { font-size: 13pt; font-weight: 700; letter-spacing: -.01em; margin: 0 0 1.5mm; }
+        .row { font-size: 8pt; line-height: 1.35; margin: 0.5mm 0; }
+        .row b { font-weight: 700; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5mm; margin-top: 1.5mm; }
+        .barcode { margin-top: 3mm; }
+        .barcode img { width: 100%; height: auto; display: block; }
+        .key { font-size: 6pt; color: #555; margin-top: 1mm; word-break: break-all; }
+        .stamp { margin-top: 1.5mm; font-size: 7pt; color: #333; }
+        @media print { .toolbar { display: none; } body { margin: 0; } }
+    </style>
+</head>
+<body>
+<div class="toolbar">
+    <button onclick="window.print()">🖨 Печать</button>
+    <a href="/ui/batches/{{ batch.id }}">← Карточка партии</a>
+    <a href="/ui/batches/{{ batch.id }}/label?print=1">Печать сразу</a>
+</div>
+
+<div class="label">
+    <div class="left">
+        <img src="/api/batches/{{ batch.id }}/qr.png" alt="QR-код партии">
+        <div class="cap">QR: прослеживаемость</div>
+    </div>
+    <div class="right">
+        <div class="no">Партия {{ batch.batch_no }}</div>
+        <div class="row"><b>Поставщик:</b> {{ batch.supplier.name if batch.supplier else '—' }}</div>
+        <div class="row"><b>Дата и время:</b> {{ batch.arrival_datetime|dt }}</div>
+        <div class="row"><b>Машина:</b> {{ batch.machine_number }}{% if batch.driver_name %} · {{ batch.driver_name }}{% endif %}</div>
+
+        <div class="grid">
+            <div class="row"><b>Сорт:</b> {{ batch.grade or 'на контроле' }}{% if batch.grade_manual %} <span style="font-size:6.5pt">(вручную)</span>{% endif %}</div>
+            <div class="row"><b>Физ. вес:</b> {{ batch.physical_weight_kg|num(1) }} кг</div>
+            <div class="row"><b>Жир:</b> {{ batch.fat_percent|num(2) }} %</div>
+            <div class="row"><b>Белок:</b> {{ batch.protein_percent|num(2) }} %</div>
+            <div class="row"><b>Зачётный вес:</b> {{ batch.credited_weight_kg|num(1) }} кг</div>
+            <div class="row"><b>Температура:</b> {{ (batch.temperature ~ ' °C') if batch.temperature is not none else '—' }}</div>
+        </div>
+
+        <div class="barcode">
+            <img src="/api/batches/{{ batch.id }}/barcode.svg" alt="Штрихкод {{ batch.batch_no }}">
+        </div>
+        <div class="key">{{ batch.business_key }}</div>
+        <div class="stamp">Филиал «Сморгонские молочные продукты» ОАО «Лидский МКК» · {{ printed_at }}</div>
+    </div>
+</div>
+
+{% if request.query_params.get('print') %}
+<script>window.addEventListener('load', function () { window.print(); });</script>
+{% endif %}
+</body>
+</html>

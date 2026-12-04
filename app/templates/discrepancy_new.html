@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Новый акт расхождения{% endblock %}
+{% block heading %}Акт расхождения{% endblock %}
+{% block subtitle %}Оформление расхождения по количеству или качеству{% endblock %}
+
+{% block actions %}
+<a class="btn btn-secondary" href="/ui/economics"><i class="bi bi-arrow-left"></i>К расчётам</a>
+{% endblock %}
+
+{% block content %}
+<div class="split">
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-exclamation-diamond"></i>Данные расхождения</h3></div>
+        <div class="card-body">
+            <form method="post" action="/ui/economics/discrepancies">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                <div style="margin-bottom:10px">
+                    <label>Партия <span style="color:var(--red)">*</span></label>
+                    <select class="form-select" name="batch_id" required>
+                        <option value="">— выберите партию —</option>
+                        {% for b in batches %}
+                        <option value="{{ b.id }}">{{ b.batch_no }} · {{ b.supplier.name if b.supplier else '—' }} · {{ b.machine_number }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div style="margin-bottom:10px">
+                    <label>Тип расхождения</label>
+                    <select class="form-select" name="kind">
+                        <option value="quantity">Количество (вес)</option>
+                        <option value="quality">Качество</option>
+                    </select>
+                </div>
+
+                <div class="row" style="margin-bottom:10px">
+                    <div class="col-6">
+                        <label>По документам</label>
+                        <input class="form-control" name="declared_value" placeholder="5200 кг">
+                    </div>
+                    <div class="col-6">
+                        <label>Фактически</label>
+                        <input class="form-control" name="actual_value" placeholder="5080 кг">
+                    </div>
+                </div>
+
+                <div style="margin-bottom:10px">
+                    <label>Причина <span style="color:var(--red)">*</span></label>
+                    <textarea class="form-control" name="reason" rows="2" required minlength="3"
+                              placeholder="Например: недостача 120 кг по ТТН"></textarea>
+                </div>
+
+                <div style="margin-bottom:14px">
+                    <label>Решение</label>
+                    <input class="form-control" name="decision" placeholder="Претензия направлена поставщику">
+                </div>
+
+                <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Оформить акт</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-info-circle"></i>Когда оформляется</h3></div>
+        <div class="card-body tiny muted">
+            <p style="margin:0 0 8px">Расхождение по количеству — если фактический вес отличается от заявленного по ТТН.</p>
+            <p style="margin:0 0 8px">Расхождение по качеству — если показатели не соответствуют заявленному сорту или выявлены отклонения (кислотность, соматические клетки, вода).</p>
+            <p style="margin:0">Акт закрывается в разделе «Расчёты» с указанием решения; все действия фиксируются в журнале аудита.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

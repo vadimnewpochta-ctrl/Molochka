@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Метрики процесса{% endblock %}
+{% block heading %}Метрики процесса{% endblock %}
+{% block subtitle %}Время приёмки за {{ days }} дней: где теряется время{% endblock %}
+
+{% block content %}
+<div class="stat-grid" style="margin-bottom:16px">
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-clock-history"></i>Среднее до акта</div>
+        <div class="stat-value">{{ total_avg if total_avg is not none else '—' }} <small>мин</small></div>
+        <div class="stat-sub">по {{ done }} партиям</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-clipboard2-pulse"></i>Ожидание лаборатории</div>
+        <div class="stat-value">{{ lab_avg if lab_avg is not none else '—' }} <small>мин</small></div>
+        <div class="stat-sub">от прибытия до анализа</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-file-earmark-text"></i>Оформление</div>
+        <div class="stat-value">{{ paper_avg if paper_avg is not none else '—' }} <small>мин</small></div>
+        <div class="stat-sub">от анализа до акта</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-speedometer"></i>p90</div>
+        <div class="stat-value">{{ total_p90 if total_p90 is not none else '—' }} <small>мин</small></div>
+        <div class="stat-sub">90 % машин быстрее</div>
+    </div>
+</div>
+
+<div class="alert alert-info" style="margin-bottom:16px">
+    <i class="bi bi-info-circle"></i>
+    <div>Узкое место: <strong>{{ bottleneck }}</strong>.
+        {% if bottleneck == 'лаборатория' %}Анализ занимает больше времени, чем оформление документов — стоит смотреть загрузку лаборатории в часы пик.{% else %}Документы оформляются дольше анализа — проверьте, не задерживают ли акты после получения результатов.{% endif %}
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h3><i class="bi bi-graph-up"></i>Среднее время до акта по дням</h3></div>
+    <div class="card-body">
+        <div style="display:flex;align-items:flex-end;gap:8px;height:120px">
+            {% for d in chart %}
+            <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%" title="{{ d.label }}: {{ d.avg }} мин">
+                <div class="tiny muted num" style="margin-bottom:3px">{{ d.avg }}</div>
+                <div style="width:100%;max-width:38px;height: {{ d.pct }}%;min-height:2px;background:var(--accent);opacity:.85;border-radius:3px 3px 0 0"></div>
+                <div class="tiny muted" style="margin-top:4px;font-size:10px">{{ d.label }}</div>
+            </div>
+            {% else %}
+            <div class="empty"><i class="bi bi-bar-chart"></i><p>Нет данных за период</p></div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h3><i class="bi bi-list-check"></i>Последние партии</h3><span class="hint card-actions">минуты</span></div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th>Партия</th><th>Машина</th><th>Прибытие</th><th class="right">Лаборатория</th><th class="right">Оформление</th><th class="right">Всего</th><th></th></tr></thead>
+            <tbody>
+            {% for r in rows %}
+            <tr>
+                <td class="mono strong">{{ r.batch_no }}</td>
+                <td class="mono">{{ r.machine }}</td>
+                <td class="tiny muted">{{ r.arrival }}</td>
+                <td class="right num">{{ r.lab_wait if r.lab_wait is not none else '—' }}</td>
+                <td class="right num">{{ r.paperwork if r.paperwork is not none else '—' }}</td>
+                <td class="right num"><strong>{{ r.total if r.total is not none else '—' }}</strong></td>
+                <td class="right"><a class="btn btn-secondary btn-sm" href="/ui/batches/{{ r.id }}">Открыть</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7"><div class="empty"><i class="bi bi-inbox"></i><p>Пока нет завершённых приёмок</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

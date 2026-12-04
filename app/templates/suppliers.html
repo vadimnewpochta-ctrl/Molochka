@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Поставщики{% endblock %}
+{% block heading %}Реестр поставщиков{% endblock %}
+{% block subtitle %}Реквизиты, договоры, базисные условия расчётов и сальдо взаиморасчётов{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-xl-4">
+        {% if 'suppliers:write' in perms %}
+        <div class="card-ui">
+            <div class="card-head"><h2><i class="bi bi-person-plus me-2 text-primary"></i>Новый поставщик</h2></div>
+            <div class="card-body">
+                <form method="post" action="/ui/suppliers">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="mb-2">
+                        <label class="form-label">Наименование <span class="text-danger">*</span></label>
+                        <input class="form-control" name="name" required placeholder="КФХ «…» / СПК «…»">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label">УНП</label>
+                            <input class="form-control mono" name="unp" placeholder="590123456" maxlength="9">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Тип</label>
+                            <select class="form-select" name="supplier_type">
+                                <option value="farm">Сельхозорганизация</option>
+                                <option value="population">Сбор от населения</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-7">
+                            <label class="form-label">Договор</label>
+                            <input class="form-control" name="contract_number" placeholder="2026-001">
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label">Дата</label>
+                            <input class="form-control" type="date" name="contract_date">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Район сырьевой зоны</label>
+                        <select class="form-select" name="region">
+                            {% for r in regions %}<option value="{{ r }}">{{ r }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4">
+                            <label class="form-label">Баз. жир, %</label>
+                            <input class="form-control num" name="base_fat_percent" value="3.4">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label">Баз. белок, %</label>
+                            <input class="form-control num" name="base_protein_percent" value="3.0">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label">Цена, BYN/кг</label>
+                            <input class="form-control num" name="base_price_per_kg" value="0.90">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-5">
+                            <label class="form-label">Телефон</label>
+                            <input class="form-control" name="phone" placeholder="+375 29 …">
+                        </div>
+                        <div class="col-7">
+                            <label class="form-label">Адрес</label>
+                            <input class="form-control" name="address">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary w-100" type="submit"><i class="bi bi-plus-lg me-1"></i>Добавить поставщика</button>
+                </form>
+            </div>
+        </div>
+        {% else %}
+        <div class="card-ui">
+            <div class="card-head"><h2><i class="bi bi-eye me-2 text-secondary"></i>Режим просмотра</h2></div>
+            <div class="card-body tiny text-muted-2">
+                Ваша роль позволяет просматривать реестр поставщиков. Добавление и архивирование
+                выполняет экономист по сырью или администратор.
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-xl-8">
+        <div class="card-ui">
+            <div class="card-head">
+                <h2><i class="bi bi-people me-2 text-primary"></i>Поставщики</h2>
+                <span class="hint">{{ suppliers|length }} записей</span>
+            </div>
+            <div class="table-wrap">
+                <table class="table-ui">
+                    <thead>
+                    <tr>
+                        <th>Поставщик</th><th>УНП</th><th>Договор</th><th>Район</th>
+                        <th class="text-end">Баз. жир</th><th class="text-end">Цена/кг</th>
+                        <th class="text-end">Начислено</th><th class="text-end">Долг</th><th>Статус</th><th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for s in suppliers %}
+                    {% set bal = balances.get(s.id, {}) %}
+                    <tr class="{% if not s.is_active %}opacity-50{% endif %}">
+                        <td>
+                            <div class="fw-semibold">{{ s.name }}</div>
+                            <div class="tiny text-muted-2">
+                                {% if s.supplier_type == 'population' %}<i class="bi bi-house-door"></i> сбор от населения{% else %}<i class="bi bi-building"></i> сельхозорганизация{% endif %}
+                                {% if s.contacts and s.contacts.get('phone') %} · {{ s.contacts.get('phone') }}{% endif %}
+                            </div>
+                        </td>
+                        <td class="mono tiny">{{ s.unp or '—' }}</td>
+                        <td class="tiny">{{ s.contract_number or '—' }}<br><span class="text-muted-2">{{ s.contract_date|d }}</span></td>
+                        <td class="tiny">{{ s.region }}</td>
+                        <td class="text-end num">{{ s.base_fat_percent|num(1) }}</td>
+                        <td class="text-end num">{{ '%.4f'|format(s.base_price_per_kg|float) }}</td>
+                        <td class="text-end num">{{ bal.get('accrued_amount', 0)|money }}</td>
+                        <td class="text-end num fw-bold {% if (bal.get('debt_amount', 0)|float) > 0 %}text-danger{% else %}text-success{% endif %}">{{ bal.get('debt_amount', 0)|money }}</td>
+                        <td>{% if s.is_active %}<span class="badge-soft st-success">активен</span>{% else %}<span class="badge-soft st-skipped">архив</span>{% endif %}</td>
+                        <td class="text-nowrap">
+                            {% if 'suppliers:write' in perms %}
+                            <a class="btn btn-soft btn-sm" href="/ui/suppliers/{{ s.id }}/edit" title="Редактировать карточку">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <form method="post" action="/ui/suppliers/{{ s.id }}/toggle" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button class="btn btn-soft btn-sm" type="submit" title="{{ 'Архивировать' if s.is_active else 'Восстановить' }}">
+                                    <i class="bi bi-{{ 'archive' if s.is_active else 'arrow-counterclockwise' }}"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="10"><div class="empty-state"><span class="emoji">👥</span>Поставщиков пока нет — добавьте первого</div></td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if 'suppliers:write' in perms %}
+{% for s in suppliers %}
+<div class="modal fade" id="sup{{ s.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form class="modal-content" method="post" action="/ui/suppliers/{{ s.id }}" style="border-radius:18px">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="modal-header">
+                <h5 class="modal-title">Карточка поставщика: {{ s.name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-2">
+                    <div class="col-8">
+                        <label class="form-label">Наименование</label>
+                        <input class="form-control" name="name" value="{{ s.name }}" required>
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label">УНП</label>
+                        <input class="form-control mono" name="unp" value="{{ s.unp or '' }}" maxlength="9">
+                    </div>
+                    <div class="col-7">
+                        <label class="form-label">Договор</label>
+                        <input class="form-control" name="contract_number" value="{{ s.contract_number or '' }}">
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label">Дата договора</label>
+                        <input class="form-control" type="date" name="contract_date" value="{{ s.contract_date or '' }}">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Район</label>
+                        <select class="form-select" name="region">
+                            {% for r in regions %}<option value="{{ r }}" {% if s.region == r %}selected{% endif %}>{{ r }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Тип</label>
+                        <select class="form-select" name="supplier_type">
+                            <option value="farm" {% if s.supplier_type == 'farm' %}selected{% endif %}>Сельхозорганизация</option>
+                            <option value="population" {% if s.supplier_type == 'population' %}selected{% endif %}>Сбор от населения</option>
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label">Баз. жир, %</label>
+                        <input class="form-control num" name="base_fat_percent" value="{{ s.base_fat_percent }}">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label">Баз. белок, %</label>
+                        <input class="form-control num" name="base_protein_percent" value="{{ s.base_protein_percent }}">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label">Цена, BYN/кг</label>
+                        <input class="form-control num" name="base_price_per_kg" value="{{ s.base_price_per_kg }}">
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label">Телефон</label>
+                        <input class="form-control" name="phone" value="{{ (s.contacts or {}).get('phone', '') }}">
+                    </div>
+                    <div class="col-7">
+                        <label class="form-label">Адрес</label>
+                        <input class="form-control" name="address" value="{{ (s.contacts or {}).get('address', '') }}">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-soft" data-bs-dismiss="modal">Отмена</button>
+                <button class="btn btn-primary" type="submit">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

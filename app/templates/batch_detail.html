@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Партия {{ batch.batch_no }}{% endblock %}
+{% block heading %}Партия {{ batch.batch_no }}{% endblock %}
+{% block subtitle %}{{ batch.supplier.name if batch.supplier else '' }} · {{ batch.machine_number }} · {{ batch.arrival_datetime|dt }}{% endblock %}
+
+{% block actions %}
+{% if prev_id %}<a class="btn btn-secondary btn-sm" href="/ui/batches/{{ prev_id }}" title="Предыдущая партия"><i class="bi bi-chevron-left"></i></a>{% endif %}
+{% if next_id %}<a class="btn btn-secondary btn-sm" href="/ui/batches/{{ next_id }}" title="Следующая партия"><i class="bi bi-chevron-right"></i></a>{% endif %}
+<a class="btn btn-secondary" href="/ui/batches/{{ batch.id }}/label" target="_blank"><i class="bi bi-printer"></i>Этикетка</a>
+<a class="btn btn-secondary" href="/api/batches/{{ batch.id }}/ttn.pdf"><i class="bi bi-filetype-pdf"></i>ТТН</a>
+<a class="btn btn-secondary" href="/ui/scan"><i class="bi bi-upc-scan"></i>Сканер</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-xl-8">
+        <div class="card-ui mb-3">
+            <div class="card-head">
+                <h2><i class="bi bi-file-earmark-text me-2 text-primary"></i>Карточка партии</h2>
+                <span class="badge-soft st-{{ batch.status }} ms-auto">{{ status_labels.get(batch.status, batch.status) }}</span>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <table class="table-ui tiny">
+                            <tr><td class="text-muted-2">Номер партии</td><td class="mono fw-bold">{{ batch.batch_no }}</td></tr>
+                            <tr><td class="text-muted-2">Поставщик</td><td>{{ batch.supplier.name if batch.supplier else '—' }}</td></tr>
+                            <tr><td class="text-muted-2">Машина</td><td class="mono">{{ batch.machine_number }}</td></tr>
+                            <tr><td class="text-muted-2">Водитель</td><td>{{ batch.driver_name or '—' }}</td></tr>
+                            <tr><td class="text-muted-2">Прибытие</td><td>{{ batch.arrival_datetime|dt }}</td></tr>
+                            <tr><td class="text-muted-2">Источник веса</td><td>{{ batch.weight_source }}</td></tr>
+                            <tr><td class="text-muted-2">Бизнес-ключ</td><td class="mono tiny">{{ batch.business_key }}</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table-ui tiny">
+                            <tr><td class="text-muted-2">Заявленный вес</td><td class="num">{{ batch.declared_weight_kg|num(1) }} кг</td></tr>
+                            <tr><td class="text-muted-2">Физический вес</td><td class="num">{{ batch.physical_weight_kg|num(1) }} кг</td></tr>
+                            <tr><td class="text-muted-2">Зачётный вес</td><td class="num fw-bold">{{ batch.credited_weight_kg|num(1) }} кг</td></tr>
+                            <tr><td class="text-muted-2">Жир / белок</td><td class="num">{{ batch.fat_percent|num(2) }} % / {{ batch.protein_percent|num(2) }} %</td></tr>
+                            <tr><td class="text-muted-2">Жир-кг / белок-кг</td><td class="num">{{ batch.fat_kg|num(2) }} / {{ batch.protein_kg|num(2) }}</td></tr>
+                            <tr><td class="text-muted-2">Сорт</td><td>{% if batch.grade %}<span class="badge-soft grade-{{ batch.grade }}">{{ batch.grade }}</span>{% if batch.grade_manual %} <span class="badge-soft st-pending">вручную</span>{% endif %}{% else %}—{% endif %}</td></tr>
+                            <tr><td class="text-muted-2">Охлаждено / доставка</td><td>{{ 'да' if batch.is_cooled else 'нет' }} / {{ 'да' if batch.is_delivered else 'нет' }}</td></tr>
+                        </table>
+                    </div>
+                </div>
+                {% if batch.grade_override_reason %}
+                <div class="alert-ui alert-info mt-3 mb-0 tiny">
+                    <i class="bi bi-info-circle me-1"></i>Причина ручной корректировки сорта: {{ batch.grade_override_reason }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card-ui mb-3">
+            <div class="card-head"><h2><i class="bi bi-calculator me-2 text-success"></i>Расчёт стоимости</h2></div>
+            <div class="card-body">
+                <table class="table-ui tiny">
+                    <tr><td class="text-muted-2">Зачётный вес (базис {{ calc.details.base_fat_percent }} %)</td><td class="text-end num">{{ calc.credited_weight_kg|num(1) }} кг</td></tr>
+                    <tr><td class="text-muted-2">Жир-кг ({{ batch.fat_percent|num(2) }} %)</td><td class="text-end num">{{ calc.fat_kg|num(2) }}</td></tr>
+                    <tr><td class="text-muted-2">Белок-кг ({{ batch.protein_percent|num(2) }} %)</td><td class="text-end num">{{ calc.protein_kg|num(2) }}</td></tr>
+                    <tr><td class="text-muted-2">Цена за 1 кг, BYN</td><td class="text-end num">{{ '%.4f'|format(calc.price_per_kg|float) }}</td></tr>
+                    <tr><td class="text-muted-2">Базовая сумма</td><td class="text-end num">{{ calc.base_amount|money }}</td></tr>
+                    {% for key, label in [('protein','Доплата за белок'),('cooling','Доплата за охлаждение'),('delivery','Доплата за доставку'),('population','Доплата за сбор от населения')] %}
+                    <tr><td class="text-muted-2">{{ label }}</td><td class="text-end num">{{ calc.surcharges.get(key, 0)|money }}</td></tr>
+                    {% endfor %}
+                    <tr style="border-top:2px solid #e6eaf2">
+                        <td class="fw-bold">Итого по расчёту</td>
+                        <td class="text-end num fw-bold" style="font-size:16px">{{ calc.total_amount|money }} BYN</td>
+                    </tr>
+                </table>
+
+                {% if batch.acceptance %}
+                <hr>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <span class="tiny text-muted-2">Акт приёмки: <strong class="mono">{{ batch.acceptance.doc_number }}</strong></span>
+                    <span class="badge-soft {{ 'st-success' if batch.acceptance.is_confirmed else 'st-pending' }}">{{ 'подтверждён' if batch.acceptance.is_confirmed else 'черновик' }}</span>
+                    {% if batch.acceptance.manual_adjustment %}
+                    <span class="badge-soft st-pending">корректировка {{ batch.acceptance.manual_adjustment|money }} BYN</span>
+                    {% endif %}
+                    <span class="tiny text-muted-2 ms-auto">Сумма акта: <strong>{{ batch.acceptance.total_amount|money }} BYN</strong></span>
+                    <a class="btn btn-soft btn-sm" href="/api/acceptances/{{ batch.acceptance.id }}/pdf"><i class="bi bi-filetype-pdf"></i> Акт PDF</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card-ui">
+            <div class="card-head"><h2><i class="bi bi-shield-check me-2 text-secondary"></i>История изменений</h2></div>
+            <div class="card-body p-0">
+                <div class="table-wrap">
+                    <table class="table-ui tiny">
+                        <thead><tr><th>Дата</th><th>Действие</th><th>Пользователь</th><th>Изменения</th></tr></thead>
+                        <tbody>
+                        {% for a in audit_rows %}
+                        <tr>
+                            <td class="text-muted-2">{{ a.created_at|dt }}</td>
+                            <td><span class="badge-soft st-registered mono">{{ a.action }}</span></td>
+                            <td>{{ a.user_login or 'система' }}</td>
+                            <td>
+                                {% if a.new_value %}
+                                {% for k, v in a.new_value.items() %}
+                                <span class="badge-soft st-skipped me-1" style="font-weight:500">{{ k }}: {{ v|string|truncate(24) }}</span>
+                                {% endfor %}
+                                {% else %}—{% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4"><div class="empty-state py-3"><span class="emoji">📜</span>Записей нет</div></td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card-ui mb-3">
+            <div class="card-head"><h2><i class="bi bi-qr-code me-2 text-primary"></i>Идентификация</h2></div>
+            <div class="card-body text-center">
+                <img src="/api/batches/{{ batch.id }}/qr.png" alt="QR партии" style="width:160px;height:160px;border-radius:12px;border:1px solid var(--line)">
+                <div class="tiny muted" style="margin-top:8px">QR-код партии</div>
+                <img src="/api/batches/{{ batch.id }}/barcode.svg" alt="Штрихкод {{ batch.batch_no }}"
+                     style="width:100%;margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:6px;background:#fff">
+                <div class="d-flex gap-2 mt-2">
+                    <a class="btn btn-secondary btn-sm w-100" href="/ui/batches/{{ batch.id }}/label" target="_blank"><i class="bi bi-printer"></i>Этикетка</a>
+                    <a class="btn btn-secondary btn-sm w-100" href="/ui/scan"><i class="bi bi-upc-scan"></i>Сканер</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-ui mb-3">
+            <div class="card-head"><h2><i class="bi bi-activity me-2 text-success"></i>Показатели качества</h2></div>
+            <div class="card-body p-0">
+                <table class="table-ui tiny">
+                    <tr><td class="text-muted-2">Жир, %</td><td class="text-end num">{{ batch.fat_percent|num(2) }}</td></tr>
+                    <tr><td class="text-muted-2">Белок, %</td><td class="text-end num">{{ batch.protein_percent|num(2) }}</td></tr>
+                    <tr><td class="text-muted-2">Плотность, кг/м³</td><td class="text-end num">{{ batch.density|num(0) }}</td></tr>
+                    <tr><td class="text-muted-2">Кислотность, °Т</td><td class="text-end num">{{ batch.acidity|num(1) }}</td></tr>
+                    <tr><td class="text-muted-2">Температура, °C</td><td class="text-end num">{{ batch.temperature|num(1) }}</td></tr>
+                    <tr><td class="text-muted-2">Группа чистоты</td><td class="text-end num">{{ batch.purity_group or '—' }}</td></tr>
+                    <tr><td class="text-muted-2">Сом. клетки</td><td class="text-end num">{{ batch.somatic_cells|num(0) }}</td></tr>
+                    <tr><td class="text-muted-2">КМАФАнМ</td><td class="text-end num">{{ batch.kmafanm|num(0) }}</td></tr>
+                    <tr><td class="text-muted-2">Органолептика</td><td class="text-end tiny">{{ batch.organoleptic or '—' }}</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="card-ui">
+            <div class="card-head"><h2><i class="bi bi-box-arrow-up-right me-2 text-secondary"></i>Передача данных</h2></div>
+            <div class="card-body d-grid gap-2">
+                {% if 'integrations:write' in perms %}
+                <form method="post" action="/ui/batches/{{ batch.id }}/send-1c">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-soft btn-sm w-100" type="submit"><i class="bi bi-arrow-left-right me-1"></i>Отправить в 1С</button>
+                </form>
+                <form method="post" action="/ui/batches/{{ batch.id }}/send-warehouse">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-soft btn-sm w-100" type="submit"><i class="bi bi-boxes me-1"></i>Передать на склад</button>
+                </form>
+                {% else %}
+                <div class="tiny text-muted-2">Передача данных в 1С и на склад доступна администратору и ролям с правом интеграций.</div>
+                {% endif %}
+                <a class="btn btn-soft btn-sm" href="/api/batches/{{ batch.id }}"><i class="bi bi-braces me-1"></i>JSON карточки</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

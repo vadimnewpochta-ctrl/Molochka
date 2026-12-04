@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Аналитика{% endblock %}
+{% block heading %}Аналитика приёмки{% endblock %}
+{% block subtitle %}Период: {{ period_text }} · последние 6 месяцев и 30 дней{% endblock %}
+
+{% block content %}
+
+<div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h3><i class="bi bi-bar-chart-line"></i>Поступление по месяцам</h3></div>
+    <div class="card-body">
+        <div style="display:flex;align-items:flex-end;gap:14px;height:180px">
+            {% for row in month_rows %}
+            <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%">
+                <div class="tiny strong num" style="margin-bottom:4px">{{ '%.1f'|format(row.weight / 1000) }} т</div>
+                <div style="width:100%;max-width:70px;height: {{ [row.pct, 100]|min }}%;min-height:3px;background:var(--accent);border-radius:6px 6px 0 0;opacity:.85"></div>
+                <div class="tiny muted" style="margin-top:6px">{{ row.label }}</div>
+                <div class="tiny muted">{{ row.count }} партий</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-people"></i>Топ поставщиков (30 дней)</h3></div>
+        <div class="table-wrap">
+            <table class="grid">
+                <thead><tr><th>Поставщик</th><th class="right">Объём</th><th class="right">Жир</th><th class="right">Белок</th><th class="right">Партий</th></tr></thead>
+                <tbody>
+                {% for s in suppliers %}
+                <tr>
+                    <td>{{ s.name }}</td>
+                    <td class="right num">{{ s.weight|num(0) }} кг</td>
+                    <td class="right num">{{ s.fat }}</td>
+                    <td class="right num">{{ s.protein }}</td>
+                    <td class="right num">{{ s.count }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5"><div class="empty"><i class="bi bi-inbox"></i><p>Нет данных за период</p></div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-geo-alt"></i>По сырьевым районам</h3></div>
+        <div class="card-body">
+            {% for r in regions %}
+            <div style="margin-bottom:12px">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+                    <span class="tiny strong">{{ r.name }}</span>
+                    <span class="tiny num muted">{{ '%.1f'|format(r.weight / 1000) }} т</span>
+                </div>
+                <div class="progress"><span style="width: {{ [r.pct, 100]|min }}%"></span></div>
+            </div>
+            {% else %}
+            <div class="empty"><i class="bi bi-inbox"></i><p>Нет данных</p></div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+    <div class="card-head">
+        <h3><i class="bi bi-award"></i>Рейтинг поставщиков по качеству</h3>
+        <span class="hint card-actions">за 30 дней</span>
+    </div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr>
+                <th>Поставщик</th><th class="right">Индекс</th><th class="right">«Экстра», %</th>
+                <th class="right">Возвраты, %</th><th class="right">Отклонение веса, %</th>
+                <th class="right">Стабильность жира</th><th class="right">Объём, т</th>
+            </tr></thead>
+            <tbody>
+            {% for r in rating %}
+            <tr>
+                <td class="strong">{{ r.name }}</td>
+                <td class="right"><span class="tag {{ 'st-success' if r.score >= 85 else ('st-lab_control' if r.score >= 70 else 'st-returned') }}">{{ r.score }}</span></td>
+                <td class="right num">{{ r.extra }}</td>
+                <td class="right num">{{ r.returns }}</td>
+                <td class="right num">{{ r.deviation }}</td>
+                <td class="right num">{{ r.stability }}</td>
+                <td class="right num">{{ r.weight }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7"><div class="empty"><i class="bi bi-award"></i><p>Нет данных за 30 дней</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

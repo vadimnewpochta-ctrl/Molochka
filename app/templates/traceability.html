@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Прослеживаемость{% endblock %}
+{% block heading %}Прослеживаемость партий{% endblock %}
+{% block subtitle %}От приёмки сырья до партии готовой продукции и обратно{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <div class="card-ui h-100">
+            <div class="card-head"><h2><i class="bi bi-arrow-right-circle me-2 text-primary"></i>Сырьё → продукция</h2></div>
+            <div class="card-body">
+                <form method="get" action="/ui/traceability" class="row g-2 align-items-end">
+                    <div class="col-8">
+                        <label class="form-label">Партия сырья</label>
+                        <select class="form-select form-select-sm" name="raw_batch_id" required>
+                            {% for b in raw_batches %}
+                            <option value="{{ b.id }}" {% if selected_raw == b.id %}selected{% endif %}>{{ b.batch_no }} · {{ b.supplier.name if b.supplier else '' }} · {{ b.arrival_datetime|d }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-4"><button class="btn btn-primary btn-sm w-100" type="submit">Показать</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card-ui h-100">
+            <div class="card-head"><h2><i class="bi bi-arrow-left-circle me-2 text-success"></i>Продукция → сырьё</h2></div>
+            <div class="card-body">
+                <form method="get" action="/ui/traceability" class="row g-2 align-items-end">
+                    <div class="col-8">
+                        <label class="form-label">Партия продукции</label>
+                        <select class="form-select form-select-sm" name="product_batch_id" required>
+                            {% for p in products %}
+                            <option value="{{ p.id }}" {% if selected_product == p.id %}selected{% endif %}>{{ p.batch_number }} · {{ p.product_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-4"><button class="btn btn-primary btn-sm w-100" type="submit">Показать</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if error %}
+<div class="alert-ui alert-err"><i class="bi bi-exclamation-triangle me-1"></i>{{ error }}</div>
+{% endif %}
+
+{% if result %}
+    {% if result.mode == 'raw' %}
+    <div class="card-ui mb-3">
+        <div class="card-head"><h2><i class="bi bi-truck me-2 text-primary"></i>Исходная партия сырья</h2></div>
+        <div class="card-body">
+            <table class="table-ui tiny">
+                <tr><td class="text-muted-2">Партия</td><td class="mono fw-bold">{{ result.raw_batch.batch_no }}</td><td class="text-muted-2">Поставщик</td><td>{{ result.raw_batch.supplier }}</td></tr>
+                <tr><td class="text-muted-2">Прибытие</td><td>{{ result.raw_batch.arrival_datetime }}</td><td class="text-muted-2">Сорт</td><td>{{ result.raw_batch.grade or '—' }}</td></tr>
+                <tr><td class="text-muted-2">Физический вес</td><td class="num">{{ result.raw_batch.physical_weight_kg }} кг</td><td class="text-muted-2">Зачётный вес</td><td class="num">{{ result.raw_batch.credited_weight_kg }} кг</td></tr>
+            </table>
+        </div>
+    </div>
+    <div class="card-ui">
+        <div class="card-head"><h2><i class="bi bi-box-seam me-2 text-success"></i>Продукция из этой партии</h2></div>
+        <div class="table-wrap">
+            <table class="table-ui">
+                <thead><tr><th>Номер</th><th>Продукция</th><th>Дата</th><th class="text-end">Кол-во, кг</th></tr></thead>
+                <tbody>
+                {% for p in result.product_batches %}
+                <tr><td class="mono">{{ p.batch_number }}</td><td>{{ p.product_name }}</td><td class="tiny">{{ p.production_date }}</td><td class="text-end num">{{ p.quantity_kg }}</td></tr>
+                {% else %}
+                <tr><td colspan="4"><div class="empty-state"><span class="emoji">🔎</span>Партия ещё не использована в производстве</div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="card-ui mb-3">
+        <div class="card-head"><h2><i class="bi bi-box-seam me-2 text-success"></i>Партия продукции</h2></div>
+        <div class="card-body">
+            <table class="table-ui tiny">
+                <tr><td class="text-muted-2">Номер</td><td class="mono fw-bold">{{ result.product_batch.batch_number }}</td><td class="text-muted-2">Наименование</td><td>{{ result.product_batch.product_name }}</td></tr>
+                <tr><td class="text-muted-2">Дата выработки</td><td>{{ result.product_batch.production_date }}</td><td class="text-muted-2">Количество</td><td class="num">{{ result.product_batch.quantity_kg }} кг</td></tr>
+            </table>
+        </div>
+    </div>
+    <div class="card-ui">
+        <div class="card-head"><h2><i class="bi bi-truck me-2 text-primary"></i>Использованное сырьё</h2></div>
+        <div class="table-wrap">
+            <table class="table-ui">
+                <thead><tr><th>Партия</th><th>Поставщик</th><th>Прибытие</th><th>Сорт</th><th class="text-end">Жир, %</th><th class="text-end">Белок, %</th><th class="text-end">Физ. вес, кг</th><th>Статус</th></tr></thead>
+                <tbody>
+                {% for b in result.raw_batches %}
+                <tr>
+                    <td class="mono">{{ b.batch_no }}</td>
+                    <td>{{ b.supplier or '—' }}</td>
+                    <td class="tiny">{{ b.arrival_datetime }}</td>
+                    <td>{% if b.grade %}<span class="badge-soft grade-{{ b.grade }}">{{ b.grade }}</span>{% else %}—{% endif %}</td>
+                    <td class="text-end num">{{ b.fat_percent }}</td>
+                    <td class="text-end num">{{ b.protein_percent }}</td>
+                    <td class="text-end num">{{ b.physical_weight_kg }}</td>
+                    <td><span class="badge-soft st-{{ b.status }}">{{ status_labels.get(b.status, b.status) }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8"><div class="empty-state"><span class="emoji">🔎</span>Сырьё не привязано к этой партии</div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+{% endif %}
+{% endblock %}

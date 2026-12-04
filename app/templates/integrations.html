@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Интеграции{% endblock %}
+{% block heading %}Интеграции{% endblock %}
+{% block subtitle %}Обмен с 1С «Заготовка молока», счётчиками молока, лабораторией и складским контуром{% endblock %}
+
+{% block content %}
+{% if missing_systems %}
+<div class="alert alert-warn">
+    <i class="bi bi-exclamation-triangle"></i>
+    <div>
+        Подключено {{ configured_count }} из {{ total_systems }} систем. Не настроены:
+        <strong>{{ missing_systems|join(', ') }}</strong> — их обмены фиксируются со статусом
+        <span class="tag st-skipped">skipped</span>. Адреса и токены задаются в <code>.env</code>:
+        <code>ONE_C_URL</code>, <code>COUNTERS_URL</code>, <code>WAREHOUSE_URL</code>.
+    </div>
+</div>
+{% else %}
+<div class="alert alert-ok">
+    <i class="bi bi-check-circle"></i>
+    <div>Все {{ total_systems }} системы подключены — обмены выполняются в рабочем режиме.</div>
+</div>
+{% endif %}
+
+<div class="card" style="margin-bottom:16px">
+    <div class="card-head">
+        <h3><i class="bi bi-plug"></i>Подключение систем</h3>
+        <form method="post" action="/ui/integrations/check" class="card-actions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="btn btn-secondary btn-sm" type="submit"><i class="bi bi-broadcast"></i>Проверить связь</button>
+        </form>
+    </div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th>Система</th><th>Адрес</th><th>Статус</th><th class="right">Обменов</th><th class="right">Ошибок</th></tr></thead>
+            <tbody>
+            {% for s in stats %}
+            <tr>
+                <td class="strong">{{ s.title }}</td>
+                <td class="mono tiny {% if not s.url %}muted{% endif %}">{{ s.url or 'не задан в .env' }}</td>
+                <td>{% if s.configured %}<span class="tag st-success">подключено</span>
+                    {% else %}<span class="tag st-skipped">не настроено</span>{% endif %}</td>
+                <td class="right num">{{ s.total }}</td>
+                <td class="right num {% if s.failed %}strong{% endif %}" {% if s.failed %}style="color:var(--red)"{% endif %}>{{ s.failed }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    {% for s in stats %}
+    <div class="col-md-6 col-xl-3">
+        <div class="card-ui h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <div class="kpi-icon" style="margin:0;--kpi-color:{{ '#10b981' if s.configured else '#94a3b8' }}">
+                        <i class="bi bi-{{ s.icon }}"></i>
+                    </div>
+                    <div class="fw-bold" style="font-size:14px">{{ s.title }}</div>
+                </div>
+                <div class="d-flex justify-content-between tiny mb-1">
+                    <span class="text-muted-2">Обменов:</span><span class="num fw-bold">{{ s.total }}</span>
+                </div>
+                <div class="d-flex justify-content-between tiny mb-2">
+                    <span class="text-muted-2">Ошибок:</span>
+                    <span class="num fw-bold {% if s.failed %}text-danger{% else %}text-success{% endif %}">{{ s.failed }}</span>
+                </div>
+                {% if s.configured %}
+                <span class="badge-soft st-success"><i class="bi bi-plug"></i> подключено</span>
+                {% else %}
+                <span class="badge-soft st-skipped"><i class="bi bi-plug"></i> не настроено</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card-ui">
+    <div class="card-head">
+        <h2><i class="bi bi-journal-text me-2 text-primary"></i>Журнал интеграции</h2>
+        <span class="hint">последние {{ logs|length }} записей</span>
+        <a href="/api/integration-log" class="ms-auto btn btn-soft btn-sm" target="_blank">JSON журнала</a>
+    </div>
+    <div class="table-wrap">
+        <table class="table-ui">
+            <thead>
+            <tr>
+                <th>Дата</th><th>Система</th><th>Направление</th><th>Операция</th>
+                <th>Статус</th><th>Код</th><th>Ошибка</th><th>Попыток</th><th></th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for l in logs %}
+            <tr>
+                <td class="tiny text-muted-2">{{ l.created_at|dt }}</td>
+                <td class="mono tiny">{{ l.system }}</td>
+                <td class="tiny">{{ 'входящий' if l.direction == 'inbound' else 'исходящий' }}</td>
+                <td class="mono tiny">{{ l.operation }}</td>
+                <td><span class="badge-soft st-{{ l.status }}">{{ l.status }}</span></td>
+                <td class="tiny num">{{ l.status_code or '—' }}</td>
+                <td class="tiny text-danger" style="max-width:280px">{{ (l.error or '—')|truncate(90) }}</td>
+                <td class="tiny num">{{ l.attempt_count }}</td>
+                <td>
+                    {% if 'integrations:write' in perms and l.direction == 'outbound' and l.status != 'success' %}
+                    <form method="post" action="/ui/integrations/{{ l.id }}/resend" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="btn btn-soft btn-sm" type="submit" title="Повторить"><i class="bi bi-arrow-clockwise"></i></button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9"><div class="empty-state"><span class="emoji">🔌</span>Обменов пока не было</div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

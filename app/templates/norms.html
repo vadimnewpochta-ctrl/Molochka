@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Нормы качества{% endblock %}
+{% block heading %}Нормы качества{% endblock %}
+{% block subtitle %}Версионированные нормативы сортности по СТБ 1598-2006 (изменяются без миграций){% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-xl-4">
+        {% if 'norms:write' in perms %}
+        <div class="card-ui mb-3">
+            <div class="card-head"><h2><i class="bi bi-plus-circle me-2 text-primary"></i>Новая версия нормативов</h2></div>
+            <div class="card-body">
+                <form method="post" action="/ui/norms">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="mb-2">
+                        <label class="form-label">Наименование</label>
+                        <input class="form-control form-control-sm" name="name" required value="СТБ 1598-2006 Молоко коровье сырое">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Документ</label>
+                        <input class="form-control form-control-sm" name="document" value="СТБ 1598-2006">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label">Действует с</label>
+                            <input class="form-control form-control-sm" type="date" name="effective_from"
+                                   value="{{ active_norms.effective_from if active_norms else '' }}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">По (необязательно)</label>
+                            <input class="form-control form-control-sm" type="date" name="effective_to">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Нормативы (JSON)</label>
+                        <textarea class="form-control mono" name="norms_json" rows="12" required style="font-size:11px">{% if active_norms %}{{ active_norms.norms | tojson(indent=2) }}{% else %}{"grades": ["экстра", "высший", "первый"], "criteria": {}, "mandatory": {}}{% endif %}</textarea>
+                        <div class="input-hint">Можно скопировать текущие и изменить предельные значения</div>
+                    </div>
+                    <button class="btn btn-primary btn-sm w-100" type="submit"><i class="bi bi-check2 me-1"></i>Сохранить версию</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+        <div class="card-ui">
+            <div class="card-head"><h2><i class="bi bi-list-check me-2 text-primary"></i>Версии нормативов</h2></div>
+            <div class="card-body p-0">
+                <div class="table-wrap">
+                    <table class="table-ui tiny">
+                        <thead><tr><th>Наименование</th><th>Действует с</th><th>Статус</th></tr></thead>
+                        <tbody>
+                        {% for n in norms_list %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ n.name }}</div>
+                                <div class="text-muted-2">{{ n.document or '—' }}</div>
+                            </td>
+                            <td class="mono">{{ n.effective_from|d }}</td>
+                            <td>{% if n.is_active %}<span class="badge-soft st-success">активна</span>{% else %}<span class="badge-soft st-skipped">архив</span>{% endif %}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3"><div class="empty-state py-3"><span class="emoji">📕</span>Норм нет</div></td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-8">
+        {% if active_norms %}
+        <div class="card-ui">
+            <div class="card-head">
+                <h2><i class="bi bi-sliders me-2 text-primary"></i>Действующие критерии</h2>
+                <span class="hint">{{ active_norms.name }}</span>
+            </div>
+            <div class="table-wrap">
+                <table class="table-ui">
+                    <thead>
+                    <tr>
+                        <th>Сорт</th><th class="text-end">Белок мин, %</th><th class="text-end">Жир мин, %</th>
+                        <th class="text-end">Сом. клетки макс</th><th class="text-end">КМАФАнМ макс</th>
+                        <th class="text-end">Кислотность</th><th class="text-end">Плотность мин</th>
+                        <th class="text-end">Чистота макс</th><th class="text-end">t° макс</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% set criteria = active_norms.norms.get('criteria', {}) %}
+                    {% for grade in active_norms.norms.get('grades', []) %}
+                    {% set c = criteria.get(grade, {}) %}
+                    <tr>
+                        <td><span class="badge-soft grade-{{ grade }}">{{ grade }}</span></td>
+                        <td class="text-end num">{{ c.get('protein_min', '—') }}</td>
+                        <td class="text-end num">{{ c.get('fat_min') if c.get('fat_min') is not none else '—' }}</td>
+                        <td class="text-end num">{{ c.get('somatic_cells_max')|num(0) if c.get('somatic_cells_max') else '—' }}</td>
+                        <td class="text-end num">{{ c.get('kmafanm_max')|num(0) if c.get('kmafanm_max') else '—' }}</td>
+                        <td class="text-end num tiny">
+                            {{ c.get('acidity_min') if c.get('acidity_min') is not none else '—' }} –
+                            {{ c.get('acidity_max') if c.get('acidity_max') is not none else '—' }}
+                        </td>
+                        <td class="text-end num">{{ c.get('density_min') if c.get('density_min') is not none else '—' }}</td>
+                        <td class="text-end num">{{ c.get('purity_group_max') if c.get('purity_group_max') is not none else '—' }}</td>
+                        <td class="text-end num">{{ c.get('temperature_max') if c.get('temperature_max') is not none else '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-body border-top">
+                <div class="tiny text-muted-2">
+                    <strong>Обязательные требования:</strong>
+                    {% for k, v in (active_norms.norms.get('mandatory', {}) or {}).items() %}
+                        <span class="badge-soft st-skipped me-1">{{ k }} = {{ v }}</span>
+                    {% else %}не заданы{% endfor %}
+                </div>
+                <div class="tiny text-muted-2 mt-2">
+                    Сорт определяется сверху вниз: «экстра» → «высший» → «первый». Если ни один набор критериев не выполняется,
+                    партия получает «несортовое» и возвращается поставщику с автоматическим актом расхождения.
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="card-ui"><div class="card-body"><div class="empty-state"><span class="emoji">📕</span>Нормативы не заданы</div></div></div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

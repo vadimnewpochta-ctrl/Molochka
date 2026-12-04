@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}План приёмки{% endblock %}
+{% block heading %}План приёмки{% endblock %}
+{% block subtitle %}Плановые объёмы на {{ today_text }} и факт по поставщикам{% endblock %}
+
+{% block actions %}
+<a class="btn btn-secondary" href="/api/exports/plan.xlsx"><i class="bi bi-filetype-xlsx"></i>Excel</a>
+{% endblock %}
+
+{% block content %}
+<div class="stat-grid" style="margin-bottom:16px">
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-calendar-check"></i>План на день</div>
+        <div class="stat-value">{{ total_planned|num(0) }} <small>кг</small></div>
+        <div class="stat-sub">{{ '%.1f'|format(total_planned / 1000) }} т</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-truck"></i>Факт</div>
+        <div class="stat-value">{{ total_fact|num(0) }} <small>кг</small></div>
+        <div class="stat-sub">{{ '%.1f'|format(total_fact / 1000) }} т</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-speedometer2"></i>Выполнение</div>
+        <div class="stat-value">{{ completion }} <small>%</small></div>
+        <div class="stat-sub">от плана дня</div>
+    </div>
+    <div class="stat">
+        <div class="stat-top"><i class="bi bi-people"></i>Поставщиков в плане</div>
+        <div class="stat-value">{{ plan_rows|length }}</div>
+        <div class="stat-sub">строк плана</div>
+    </div>
+</div>
+
+{% if forecast %}
+<div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h3><i class="bi bi-magic"></i>Прогноз на завтра</h3><span class="hint card-actions">≈ {{ forecast_total }} т</span></div>
+    <div class="card-body">
+        <div class="grid-2" style="gap:20px">
+            {% for f in forecast %}
+            <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line-2)">
+                <span class="tiny">{{ f.supplier }}</span>
+                <span class="tiny num strong">{{ f.avg|num(0) }} кг</span>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="hint" style="margin-top:10px">Средний суточный объём поставщика за последние 7 дней. Используйте для планирования смены и лаборатории.</div>
+    </div>
+</div>
+{% endif %}
+
+<div class="split">
+    <div class="sticky">
+        {% if 'acceptances:write' in perms %}
+        <div class="card">
+            <div class="card-head"><h3><i class="bi bi-plus-circle"></i>Добавить в план</h3></div>
+            <div class="card-body">
+                <form method="post" action="/ui/plan">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div style="margin-bottom:10px">
+                        <label>Дата</label>
+                        <input class="form-control" type="date" name="plan_date" value="{{ selected_day }}" required>
+                    </div>
+                    <div style="margin-bottom:10px">
+                        <label>Поставщик</label>
+                        <select class="form-select" name="supplier_id" required>
+                            <option value="">— выберите —</option>
+                            {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div style="margin-bottom:10px">
+                        <label>Плановый вес, кг</label>
+                        <input class="form-control num" name="planned_weight_kg" inputmode="decimal" required placeholder="12000">
+                    </div>
+                    <div style="margin-bottom:14px">
+                        <label>Примечание</label>
+                        <input class="form-control" name="note" placeholder="например: график подвоза к 9:00">
+                    </div>
+                    <button class="btn btn-primary btn-block" type="submit"><i class="bi bi-check2"></i>Сохранить план</button>
+                    <div class="hint" style="margin-top:8px">Повторная запись по тому же поставщику и дате обновит план</div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <h3><i class="bi bi-list-check"></i>План и факт</h3>
+            <form method="get" action="/ui/plan" class="card-actions">
+                <input type="date" class="form-control form-control-sm" name="day" value="{{ selected_day }}" onchange="this.form.submit()" style="width:150px">
+            </form>
+        </div>
+        <div class="table-wrap">
+            <table class="grid">
+                <thead>
+                <tr><th>Поставщик</th><th class="right">План, кг</th><th class="right">Факт, кг</th><th>Выполнение</th><th>Примечание</th><th></th></tr>
+                </thead>
+                <tbody>
+                {% for row in plan_rows %}
+                <tr>
+                    <td>{{ row.supplier }}</td>
+                    <td class="right num">{{ row.planned|num(0) }}</td>
+                    <td class="right num">{{ row.fact|num(0) }}</td>
+                    <td style="min-width:130px">
+                        <div class="progress" style="margin-bottom:3px"><span style="width: {{ [row.pct, 100]|min }}%"></span></div>
+                        <span class="tiny muted">{{ row.pct }} %</span>
+                    </td>
+                    <td class="tiny muted">{{ row.note or '—' }}</td>
+                    <td class="right">
+                        {% if 'acceptances:write' in perms %}
+                        <form method="post" action="/ui/plan/{{ row.id }}/delete">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <input type="hidden" name="plan_date" value="{{ selected_day }}">
+                            <button class="btn btn-ghost btn-icon" type="submit" title="Удалить"><i class="bi bi-x-lg"></i></button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6"><div class="empty"><i class="bi bi-calendar-x"></i><p>План на этот день не задан</p></div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

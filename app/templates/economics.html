@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+{% block title %}Экономист{% endblock %}
+{% block heading %}Расчёты и взаиморасчёты{% endblock %}
+{% block subtitle %}Акты приёмки, приёмные квитанции, платежи и задолженность по поставщикам{% endblock %}
+
+{% block actions %}
+<a class="btn btn-secondary" href="/api/exports/acceptances.xlsx"><i class="bi bi-filetype-xlsx"></i>Акты</a>
+<a class="btn btn-secondary" href="/api/exports/discrepancies.xlsx"><i class="bi bi-filetype-xlsx"></i>Расхождения</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <div class="kpi" style="--kpi-color:#2563eb">
+            <div class="kpi-icon"><i class="bi bi-arrow-down-circle"></i></div>
+            <div class="kpi-label">Начислено (по актам)</div>
+            <div class="kpi-value num">{{ accrued_total|money }} <span style="font-size:13px">BYN</span></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="kpi" style="--kpi-color:#10b981">
+            <div class="kpi-icon"><i class="bi bi-arrow-up-circle"></i></div>
+            <div class="kpi-label">Выплачено поставщикам</div>
+            <div class="kpi-value num">{{ paid_total|money }} <span style="font-size:13px">BYN</span></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="kpi" style="--kpi-color:#ef4444">
+            <div class="kpi-icon"><i class="bi bi-exclamation-circle"></i></div>
+            <div class="kpi-label">Задолженность</div>
+            <div class="kpi-value num">{{ debt_total|money }} <span style="font-size:13px">BYN</span></div>
+        </div>
+    </div>
+</div>
+
+<ul class="nav nav-pills mb-3 gap-2" role="tablist" style="background:var(--surface-2);padding:6px;border-radius:14px;display:inline-flex">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-acc" type="button" style="border-radius:9px;font-weight:600"><i class="bi bi-file-earmark-text me-1"></i>Акты приёмки</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-rec" type="button" style="border-radius:9px;font-weight:600"><i class="bi bi-receipt me-1"></i>Квитанции</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-set" type="button" style="border-radius:9px;font-weight:600"><i class="bi bi-wallet2 me-1"></i>Взаиморасчёты</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-dis" type="button" style="border-radius:9px;font-weight:600"><i class="bi bi-exclamation-triangle me-1"></i>Расхождения</button></li>
+</ul>
+
+<div class="tab-content">
+    <!-- Акты приёмки -->
+    <div class="tab-pane fade show active" id="tab-acc">
+        <div class="card-ui">
+            <div class="card-head">
+                <h2><i class="bi bi-file-earmark-text me-2 text-primary"></i>Акты приёмки</h2>
+                <span class="hint">{{ acceptances_total }} документов</span>
+            </div>
+            <div class="table-wrap">
+                <table class="table-ui">
+                    <thead>
+                    <tr>
+                        <th>Документ</th><th>Дата</th><th>Партия</th><th>Сорт</th>
+                        <th class="text-end">Зачёт, кг</th><th class="text-end">Цена/кг</th>
+                        <th class="text-end">Базовая</th><th class="text-end">Доплаты</th>
+                        <th class="text-end">Итого, BYN</th><th>Статус</th><th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for a in acceptances %}
+                    <tr>
+                        <td class="mono fw-semibold">{{ a.doc_number }}</td>
+                        <td class="tiny text-muted-2">{{ a.acceptance_date|dt }}</td>
+                        <td class="mono">{{ a.batch.batch_no if a.batch else a.batch_id }}</td>
+                        <td>{% if a.grade %}<span class="badge-soft grade-{{ a.grade }}">{{ a.grade }}</span>{% else %}—{% endif %}</td>
+                        <td class="text-end num">{{ a.credited_weight_kg|num(1) }}</td>
+                        <td class="text-end num">{{ '%.4f'|format(a.price_per_kg|float) }}</td>
+                        <td class="text-end num">{{ a.base_amount|money }}</td>
+                        <td class="text-end num tiny">
+                            {% set s = a.surcharges or {} %}
+                            {{ ((s.get('protein',0)|float) + (s.get('cooling',0)|float) + (s.get('delivery',0)|float) + (s.get('population',0)|float))|money }}
+                        </td>
+                        <td class="text-end num fw-bold">{{ a.total_amount|money }}</td>
+                        <td>
+                            {% if a.is_confirmed %}
+                            <span class="badge-soft st-success"><i class="bi bi-check2"></i> подтверждён</span>
+                            {% else %}
+                            <span class="badge-soft st-pending">черновик</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-nowrap">
+                            {% if 'acceptances:write' in perms %}
+                            {% if not a.is_confirmed %}
+                            <form method="post" action="/ui/economics/acceptances/{{ a.id }}/confirm" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button class="btn btn-soft btn-sm" type="submit" title="Подтвердить акт"><i class="bi bi-check2"></i></button>
+                            </form>
+                            {% endif %}
+                            <button class="btn btn-soft btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#adj{{ a.id }}" title="Корректировка">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            {% endif %}
+                            <a class="btn btn-soft btn-sm" href="/api/acceptances/{{ a.id }}/pdf" title="Печать PDF"><i class="bi bi-filetype-pdf"></i></a>
+                        </td>
+                    </tr>
+
+                    <!-- Модальное окно корректировки -->
+                    <div class="modal fade" id="adj{{ a.id }}" tabindex="-1">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <form class="modal-content" method="post" action="/ui/economics/acceptances/{{ a.id }}/adjust" style="border-radius:18px">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Корректировка акта {{ a.doc_number }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p class="tiny text-muted-2">Текущая сумма: <strong>{{ a.total_amount|money }} BYN</strong></p>
+                                    <div class="mb-2">
+                                        <label class="form-label">Сумма корректировки, BYN (±)</label>
+                                        <input class="form-control num" name="manual_adjustment" value="{{ a.manual_adjustment|money }}" required>
+                                    </div>
+                                    <div class="mb-0">
+                                        <label class="form-label">Причина (в журнал аудита)</label>
+                                        <textarea class="form-control" name="reason" rows="2" required minlength="3" placeholder="Например: решение комиссии по качеству"></textarea>
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-soft" data-bs-dismiss="modal">Отмена</button>
+                                    <button class="btn btn-primary" type="submit">Сохранить</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                    {% else %}
+                    <tr><td colspan="11"><div class="empty-state"><span class="emoji">📄</span>Актов приёмки пока нет — они создаются автоматически после ввода качества</div></td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Квитанции -->
+    <div class="tab-pane fade" id="tab-rec">
+        <div class="card-ui">
+            <div class="card-head"><h2><i class="bi bi-receipt me-2 text-primary"></i>Приёмные квитанции</h2></div>
+            <div class="table-wrap">
+                <table class="table-ui">
+                    <thead><tr><th>Номер</th><th>Дата</th><th>Партия</th><th class="text-end">Сумма, BYN</th><th></th></tr></thead>
+                    <tbody>
+                    {% for r in receipts %}
+                    <tr>
+                        <td class="mono fw-semibold">{{ r.number }}</td>
+                        <td class="tiny">{{ r.receipt_date|d }}</td>
+                        <td class="mono">{{ r.acceptance.batch.batch_no if r.acceptance and r.acceptance.batch else r.batch_id }}</td>
+                        <td class="text-end num fw-bold">{{ r.amount|money }}</td>
+                        <td class="text-nowrap">
+                            <a class="btn btn-soft btn-sm" href="/api/receipts/{{ r.id }}/pdf"><i class="bi bi-filetype-pdf"></i> PDF</a>
+                            <a class="btn btn-soft btn-sm" href="/api/receipts/{{ r.id }}/excel"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5"><div class="empty-state"><span class="emoji">🧾</span>Квитанций пока нет</div></td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Взаиморасчёты -->
+    <div class="tab-pane fade" id="tab-set">
+        <div class="row g-3">
+            <div class="col-xl-7">
+                <div class="card-ui">
+                    <div class="card-head"><h2><i class="bi bi-wallet2 me-2 text-primary"></i>Платежи и начисления</h2></div>
+                    <div class="table-wrap">
+                        <table class="table-ui">
+                            <thead><tr><th>Документ</th><th>Период</th><th>Дата</th><th class="text-end">Начислено</th><th class="text-end">Выплачено</th><th class="text-end">Долг</th><th></th></tr></thead>
+                            <tbody>
+                            {% for s in settlements %}
+                            <tr>
+                                <td class="mono">{{ s.doc_number }}</td>
+                                <td class="mono">{{ s.period }}</td>
+                                <td class="tiny">{{ s.payment_date|d }}</td>
+                                <td class="text-end num">{{ s.accrued_amount|money }}</td>
+                                <td class="text-end num">{{ s.paid_amount|money }}</td>
+                                <td class="text-end num fw-bold {% if s.debt_amount > 0 %}text-danger{% else %}text-success{% endif %}">{{ s.debt_amount|money }}</td>
+                                <td>
+                                    {% if 'settlements:write' in perms %}
+                                    <form method="post" action="/ui/economics/settlements/{{ s.id }}/delete" class="d-inline"
+                                          onsubmit="return confirm('Удалить запись {{ s.doc_number }}?');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                        <button class="btn btn-soft btn-sm" type="submit" title="Удалить"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="7"><div class="empty-state"><span class="emoji">💰</span>Записей нет — добавьте первую справа</div></td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-xl-5">
+                {% if 'settlements:write' in perms %}
+                <div class="card-ui mb-3">
+                    <div class="card-head"><h2><i class="bi bi-plus-circle me-2 text-success"></i>Новая запись</h2></div>
+                    <div class="card-body">
+                        <form method="post" action="/ui/economics/settlements">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <div class="mb-2">
+                                <label class="form-label">Поставщик</label>
+                                <select class="form-select form-select-sm" name="supplier_id" required>
+                                    {% for b in balances %}
+                                    <option value="{{ b.supplier_id }}">{{ b.supplier_name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6">
+                                    <label class="form-label">Период (ГГГГ-ММ)</label>
+                                    <input class="form-control form-control-sm mono" name="period" placeholder="2026-12" required pattern="\d{4}-(0[1-9]|1[0-2])">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">Дата платежа</label>
+                                    <input class="form-control form-control-sm" type="date" name="payment_date" required>
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Номер документа</label>
+                                <input class="form-control form-control-sm" name="doc_number" required placeholder="2026-П-001">
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6">
+                                    <label class="form-label">Начислено, BYN</label>
+                                    <input class="form-control form-control-sm num" name="accrued_amount" value="0" required>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">Выплачено, BYN</label>
+                                    <input class="form-control form-control-sm num" name="paid_amount" value="0" required>
+                                </div>
+                            </div>
+                            <button class="btn btn-primary btn-sm w-100" type="submit"><i class="bi bi-check2 me-1"></i>Добавить запись</button>
+                        </form>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="card-ui">
+                    <div class="card-head"><h2><i class="bi bi-people me-2 text-primary"></i>Сальдо по поставщикам</h2></div>
+                    <div class="card-body p-0">
+                        <div class="table-wrap">
+                            <table class="table-ui tiny">
+                                <thead><tr><th>Поставщик</th><th class="text-end">Начислено</th><th class="text-end">Долг</th></tr></thead>
+                                <tbody>
+                                {% for b in balances %}
+                                <tr>
+                                    <td>{{ b.supplier_name }}</td>
+                                    <td class="text-end num">{{ b.accrued_amount|money }}</td>
+                                    <td class="text-end num fw-bold {% if b.debt_amount > 0 %}text-danger{% else %}text-success{% endif %}">{{ b.debt_amount|money }}</td>
+                                </tr>
+                                {% else %}
+                                <tr><td colspan="3"><div class="empty-state py-3"><span class="emoji">👥</span>Нет поставщиков</div></td></tr>
+                                {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Акты расхождений -->
+    <div class="tab-pane fade" id="tab-dis">
+        <div class="row g-3">
+            <div class="col-xl-7">
+                <div class="card-ui">
+                    <div class="card-head"><h2><i class="bi bi-exclamation-triangle me-2 text-warning"></i>Акты расхождений</h2></div>
+                    <div class="table-wrap">
+                        <table class="table-ui">
+                            <thead><tr><th>Акт</th><th>Партия</th><th>Вид</th><th>Причина</th><th>Заявлено</th><th>Факт</th><th class="text-end">Удержание, BYN</th><th>Статус</th><th>Дата</th><th></th></tr></thead>
+                            <tbody>
+                            {% for d in discrepancies %}
+                            <tr>
+                                <td class="mono fw-semibold">{{ d.act_number }}</td>
+                                <td class="mono">{{ d.batch.batch_no if d.batch else d.batch_id }}</td>
+                                <td><span class="badge-soft st-registered">{{ kind_labels.get(d.kind, d.kind) }}</span></td>
+                                <td class="tiny">{{ d.reason|truncate(60) }}</td>
+                                <td class="tiny">{{ d.declared_value or '—' }}</td>
+                                <td class="tiny">{{ d.actual_value or '—' }}</td>
+                                <td class="right num">{% if d.penalty_amount and d.penalty_amount > 0 %}{{ d.penalty_amount|money }}{% else %}—{% endif %}</td>
+                                <td><span class="badge-soft st-{{ d.status }}">{{ 'закрыт' if d.status == 'resolved' else 'открыт' }}</span></td>
+                                <td class="tiny text-muted-2">{{ d.created_at|dt }}</td>
+                                <td class="text-nowrap">
+                                    <a class="btn btn-soft btn-sm" href="/api/discrepancies/{{ d.id }}/pdf" title="PDF"><i class="bi bi-filetype-pdf"></i></a>
+                                    {% if 'discrepancies:write' in perms and d.status != 'resolved' %}
+                                    <button class="btn btn-soft btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#res{{ d.id }}" title="Закрыть акт"><i class="bi bi-check2"></i></button>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% if 'discrepancies:write' in perms and d.status != 'resolved' %}
+                            <div class="modal fade" id="res{{ d.id }}" tabindex="-1">
+                                <div class="modal-dialog modal-dialog-centered">
+                                        <form class="modal-content" method="post" action="/ui/economics/discrepancies/{{ d.id }}/resolve" style="border-radius:18px">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title">Закрытие акта {{ d.act_number }}</h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <label class="form-label">Принятое решение</label>
+                                            <textarea class="form-control" name="decision" rows="2" placeholder="Например: скидка 5 %, претензия принята"></textarea>
+                                            <div class="row g-2 mt-2">
+                                                <div class="col-5">
+                                                    <label class="form-label">Удержание, BYN</label>
+                                                    <input class="form-control num" name="penalty_amount" inputmode="decimal" placeholder="0,00">
+                                                </div>
+                                                <div class="col-7">
+                                                    <label class="form-label">Основание удержания</label>
+                                                    <input class="form-control" name="penalty_reason" placeholder="п. 4.2 договора">
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-soft" data-bs-dismiss="modal">Отмена</button>
+                                            <button class="btn btn-primary" type="submit">Закрыть акт</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% else %}
+                            <tr><td colspan="9"><div class="empty-state"><span class="emoji">✅</span>Расхождений не зафиксировано</div></td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-xl-5">
+                {% if 'discrepancies:write' in perms %}
+                <div class="card-ui">
+                    <div class="card-head"><h2><i class="bi bi-plus-circle me-2 text-warning"></i>Оформить акт вручную</h2></div>
+                    <div class="card-body">
+                        <form method="post" action="/ui/economics/discrepancies">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <div class="mb-2">
+                                <label class="form-label">Партия (ID)</label>
+                                <input class="form-control form-control-sm mono" name="batch_id" required inputmode="numeric" placeholder="например 12">
+                                <div class="input-hint">ID указан в карточке партии</div>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Вид расхождения</label>
+                                <select class="form-select form-select-sm" name="kind">
+                                    <option value="quantity">Количество (вес)</option>
+                                    <option value="quality">Качество</option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Причина</label>
+                                <textarea class="form-control form-control-sm" name="reason" rows="2" required minlength="3" placeholder="Например: недостача 120 кг по ТТН"></textarea>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6">
+                                    <label class="form-label">Заявлено</label>
+                                    <input class="form-control form-control-sm" name="declared_value" placeholder="5200 кг">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label">Фактически</label>
+                                    <input class="form-control form-control-sm" name="actual_value" placeholder="5080 кг">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Решение (необязательно)</label>
+                                <input class="form-control form-control-sm" name="decision" placeholder="Претензия направлена поставщику">
+                            </div>
+                            <button class="btn btn-primary btn-sm w-100" type="submit"><i class="bi bi-plus-lg me-1"></i>Оформить акт</button>
+                        </form>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

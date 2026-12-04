@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}Приёмка{% endblock %}
+{% block heading %}Приёмка сырья{% endblock %}
+{% block subtitle %}Регистрация прибытия молоковоза · {{ selected_day_text }}{% endblock %}
+
+{% block actions %}
+<a class="btn btn-secondary" href="/ui/scan"><i class="bi bi-upc-scan"></i>Сканер</a>
+<a class="btn btn-secondary" href="/ui/receiving/bulk"><i class="bi bi-table"></i>Ввод таблицей</a>
+<a class="btn btn-secondary" href="/api/exports/batches.xlsx"><i class="bi bi-filetype-xlsx"></i>Excel</a>
+{% endblock %}
+
+{% block content %}
+<form id="bulkForm" method="post" action="/ui/receiving/bulk-action">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="card" style="margin-bottom:16px">
+        <div class="card-body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px">
+            <span class="tiny muted">Выбранные партии:</span>
+            <select class="form-select form-select-sm" name="action" style="max-width:230px">
+                <option value="send_1c">Отправить в 1С</option>
+                <option value="send_warehouse">Передать на склад</option>
+                <option value="labels">Напечатать этикетки</option>
+            </select>
+            <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-lightning"></i>Выполнить</button>
+            <span class="hint">Отметьте партии в таблице ниже</span>
+        </div>
+    </div>
+</form>
+<div class="split">
+    <div class="sticky">
+        {% if 'batches:write' in perms %}
+        <div class="card">
+            <div class="card-head">
+                <h3><i class="bi bi-plus-circle"></i>Карточка прибытия</h3>
+                <div class="card-actions"><span class="tag st-skipped plain" id="draftState">черновик</span></div>
+            </div>
+            <div class="card-body">
+                <form method="post" action="/ui/receiving" id="receivingForm" autocomplete="off">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="draft_key" id="draftKey" value="">
+
+                    <div style="margin-bottom:10px">
+                        <label>Поставщик <span style="color:var(--red)">*</span></label>
+                        <input class="form-control" id="supplierSearch" list="suppliersList" autocomplete="off"
+                               value="{{ copy_batch.supplier.name if copy_batch and copy_batch.supplier else '' }}"
+                               placeholder="начните вводить название" required>
+                        <input type="hidden" name="supplier_id" id="supplierId" value="{{ copy_batch.supplier_id if copy_batch else '' }}">
+                        <datalist id="suppliersList">
+                            {% for s in suppliers %}<option value="{{ s.name }}" data-id="{{ s.id }}"></option>{% endfor %}
+                        </datalist>
+                        <div class="hint">Начните вводить название — список отфильтруется</div>
+                    </div>
+
+                    <div class="row" style="margin-bottom:10px">
+                        <div class="col-6">
+                            <label>Машина <span style="color:var(--red)">*</span></label>
+                            <input class="form-control mono" name="machine_number" id="f_machine" required placeholder="А123ВС" value="{{ copy_batch.machine_number if copy_batch else '' }}" style="text-transform:uppercase">
+                        </div>
+                        <div class="col-6">
+                            <label>Номер партии</label>
+                            <input class="form-control mono" name="batch_no" id="f_batch" placeholder="авто">
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom:10px">
+                        <label>Дата и время прибытия</label>
+                        <input class="form-control" type="datetime-local" name="arrival_datetime" id="f_arrival" value="{{ now_local }}">
+                    </div>
+
+                    <div class="row" style="margin-bottom:10px">
+                        <div class="col-6">
+                            <label>Заявленный вес (ТТН), кг</label>
+                            <input class="form-control num" name="declared_weight_kg" id="f_declared" inputmode="decimal" placeholder="0" value="{{ copy_batch.declared_weight_kg if copy_batch else '' }}">
+                        </div>
+                        <div class="col-6">
+                            <label>Физический вес, кг</label>
+                            <input class="form-control num" name="physical_weight_kg" id="f_physical" inputmode="decimal" placeholder="по счётчику">
+                        </div>
+                    </div>
+
+                    <div class="row" style="margin-bottom:10px">
+                        <div class="col-8">
+                            <label>Водитель</label>
+                            <input class="form-control" name="driver_name" id="f_driver" placeholder="ФИО">
+                        </div>
+                        <div class="col-4">
+                            <label>Источник веса</label>
+                            <select class="form-select" name="weight_source" id="f_source">
+                                <option value="manual">ручной</option>
+                                <option value="counter">счётчик</option>
+                                <option value="1c">1С</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;flex-wrap:wrap;gap:14px;margin:14px 0">
+                        <label class="form-check" style="display:flex;align-items:center;gap:6px;font-weight:500;margin:0">
+                            <input class="form-check-input" type="checkbox" name="is_cooled" id="f_cooled" value="1" style="margin:0">Охлаждённое
+                        </label>
+                        <label class="form-check" style="display:flex;align-items:center;gap:6px;font-weight:500;margin:0">
+                            <input class="form-check-input" type="checkbox" name="is_delivered" id="f_delivered" value="1" style="margin:0">Доставка предприятия
+                        </label>
+                        <label class="form-check" style="display:flex;align-items:center;gap:6px;font-weight:500;margin:0">
+                            <input class="form-check-input" type="checkbox" name="is_population_milk" id="f_population" value="1" style="margin:0">Сбор от населения
+                        </label>
+                    </div>
+
+                    <div style="margin-bottom:14px">
+                        <label>Примечание</label>
+                        <input class="form-control" name="note" id="f_note" placeholder="необязательно">
+                    </div>
+
+                    <button class="btn btn-primary btn-block" type="submit"><i class="bi bi-check2"></i>Зарегистрировать партию</button>
+                    <div class="hint" style="text-align:center;margin-top:8px">Ctrl + Enter — сохранить, Esc — очистить черновик</div>
+                    <script>
+                        function toggleAll(box) {
+                            document.querySelectorAll('input[name="batch_ids"]').forEach(function (item) {
+                                item.checked = box.checked;
+                            });
+                        }
+                    </script>
+                </form>
+            </div>
+        </div>
+        {% else %}
+        <div class="card">
+            <div class="card-head"><h3><i class="bi bi-eye"></i>Режим просмотра</h3></div>
+            <div class="card-body tiny muted">Ваша роль позволяет просматривать приёмки. Регистрацию выполняет приёмщик сырья.</div>
+        </div>
+        {% endif %}
+
+        <div class="card" style="margin-top:16px">
+            <div class="card-head"><h3><i class="bi bi-info-circle"></i>Как это работает</h3></div>
+            <div class="card-body tiny muted">
+                <p style="margin:0 0 8px">Партия с введённым весом получает статус
+                    <span class="tag st-lab_control">На лабораторном контроле</span> и попадает в очередь лаборатории.</p>
+                <p style="margin:0">Сорт, зачётный вес и стоимость рассчитываются автоматически после ввода показателей качества.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <h3><i class="bi bi-truck"></i>Партии за {{ selected_day_text }}</h3>
+            <span class="hint">{{ batches|length }} шт · {{ day_total_weight|num(1) }} кг</span>
+            <form method="get" action="/ui/receiving" class="card-actions">
+                <input type="date" class="form-control form-control-sm" name="day" value="{{ selected_day }}" onchange="this.form.submit()" style="width:150px">
+            </form>
+        </div>
+        <div class="table-wrap">
+            <table class="grid">
+                <thead>
+                <tr>
+                    <th style="width:34px"><input class="form-check-input" type="checkbox" onclick="toggleAll(this)" title="Выбрать все"></th><th>Партия</th><th>Поставщик</th><th>Машина</th><th>Прибытие</th>
+                    <th class="right">Заявл.</th><th class="right">Факт</th>
+                    <th>Жир</th><th>Сорт</th><th>Статус</th><th></th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for b in batches %}
+                <tr>
+                    <td><input class="form-check-input" type="checkbox" name="batch_ids" value="{{ b.id }}" form="bulkForm"></td>
+                    <td class="mono strong">{{ b.batch_no }}</td>
+                    <td>
+                        {{ b.supplier.name if b.supplier else '—' }}
+                        {% if b.is_population_milk %}<span class="tag st-registered" style="margin-left:4px">население</span>{% endif %}
+                        {% if b.is_cooled %}<i class="bi bi-snow" style="color:#0e7090;margin-left:4px" title="охлаждённое"></i>{% endif %}
+                    </td>
+                    <td class="mono">{{ b.machine_number }}</td>
+                    <td class="tiny muted nowrap">{{ b.arrival_datetime|dt }}</td>
+                    <td class="right num">{{ b.declared_weight_kg|num(0) }}</td>
+                    <td class="right num">{{ b.physical_weight_kg|num(0) }}</td>
+                    <td class="tiny">{{ b.fat_percent|num(2) }}</td>
+                    <td>{% if b.grade %}<span class="tag grade-{{ b.grade }}">{{ b.grade }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+                    <td><span class="tag st-{{ b.status }}">{{ status_labels.get(b.status, b.status) }}</span></td>
+                    <td class="right nowrap"><a class="btn btn-ghost btn-icon" href="/ui/receiving?copy={{ b.id }}" title="Копировать"><i class="bi bi-files"></i></a><a class="btn btn-secondary btn-sm" href="/ui/batches/{{ b.id }}">Открыть</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="10"><div class="empty"><i class="bi bi-truck"></i><p>За этот день партий нет</p></div></td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/receiving.js"></script>
+{% endblock %}
