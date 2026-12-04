@@ -673,3 +673,20 @@ code { color: var(--accent-ink); background: var(--accent-bg); padding: 1px 5px;
     .card, .stat, .flash .alert { animation: none !important; }
     * { transition-duration: .01ms !important; }
 }
+
+/* Мобильные тач-цели: удобно нажимать пальцем */
+@media (max-width: 640px) {
+    .btn, .btn-sm { min-height: 42px; padding: 10px 14px; font-size: 14.5px; }
+    .btn-icon { min-width: 42px; min-height: 42px; }
+    .form-control, .form-select, .input, input[type="date"], input[type="month"], select {
+        min-height: 44px; font-size: 16px;
+    }
+    .form-control-sm, .form-select-sm { min-height: 42px; font-size: 12.5px; }
+    input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; }
+    .form-check-input { width: 18px; height: 18px; }
+    .theme-toggle button, .theme-switch button { min-width: 40px; min-height: 40px; }
+    .grid .btn, .table-wrap .btn, .table-responsive .btn { min-height: 36px; padding: 7px 10px; }
+    .nav-item { min-height: 46px; }
+    .modal-footer .btn { min-height: 42px; }
+    .mobile-nav a { min-height: 52px; }
+}

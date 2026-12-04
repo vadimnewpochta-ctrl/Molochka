@@ -23,3 +23,6 @@ pgdata/
 *.dump.sha256
 .tools/
 dist/
+screenshots/
+mobile_report.json
+.tmp/

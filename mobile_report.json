@@ -1,0 +1,966 @@
+{
+  "/ui": {
+    "viewport": 438,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 1330,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-primary btn-sm",
+        "w": 132,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 119,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 77,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 83,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 81,
+        "h": 30
+      }
+    ],
+    "smallCount": 11
+  },
+  "/ui/receiving": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 1072,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 307,
+        "h": 30
+      },
+      {
+        "tag": "select",
+        "cls": "form-select form-select-sm",
+        "w": 230,
+        "h": 31
+      },
+      {
+        "tag": "button",
+        "cls": "btn btn-primary btn-sm",
+        "w": 107,
+        "h": 30
+      },
+      {
+        "tag": "input",
+        "cls": "form-check-input",
+        "w": 12,
+        "h": 12
+      },
+      {
+        "tag": "input",
+        "cls": "form-check-input",
+        "w": 12,
+        "h": 12
+      }
+    ],
+    "smallCount": 11
+  },
+  "/ui/receiving/bulk": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 12,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 140,
+        "h": 30
+      },
+      {
+        "tag": "select",
+        "cls": "form-select form-select-sm",
+        "w": 214,
+        "h": 31
+      },
+      {
+        "tag": "input",
+        "cls": "form-control form-control-sm mono",
+        "w": 114,
+        "h": 31
+      },
+      {
+        "tag": "input",
+        "cls": "form-control form-control-sm mono",
+        "w": 114,
+        "h": 31
+      },
+      {
+        "tag": "input",
+        "cls": "form-control form-control-sm num",
+        "w": 114,
+        "h": 31
+      }
+    ],
+    "smallCount": 52
+  },
+  "/ui/scan": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 371,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      }
+    ],
+    "smallCount": 3
+  },
+  "/ui/board": {
+    "viewport": 406,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 0,
+    "smallTargets": [
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 107,
+        "h": 29
+      }
+    ],
+    "smallCount": 1
+  },
+  "/ui/shift": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 0,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      }
+    ],
+    "smallCount": 3
+  },
+  "/ui/lab": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 135,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "a",
+        "cls": "ms-auto btn btn-soft btn-sm",
+        "w": 104,
+        "h": 30
+      }
+    ],
+    "smallCount": 4
+  },
+  "/ui/economics": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 233,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      }
+    ],
+    "smallCount": 3
+  },
+  "/ui/plan": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 554,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "input",
+        "cls": "form-control form-control-sm",
+        "w": 150,
+        "h": 31
+      }
+    ],
+    "smallCount": 4
+  },
+  "/ui/analytics": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 415,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      }
+    ],
+    "smallCount": 3
+  },
+  "/ui/metrics": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 416,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      }
+    ],
+    "smallCount": 3
+  },
+  "/ui/suppliers": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 572,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      }
+    ],
+    "smallCount": 3
+  },
+  "/ui/reports": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 1424,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "input",
+        "cls": "form-control form-control-sm",
+        "w": 304,
+        "h": 31
+      },
+      {
+        "tag": "input",
+        "cls": "form-control form-control-sm",
+        "w": 304,
+        "h": 31
+      },
+      {
+        "tag": "select",
+        "cls": "form-select form-select-sm",
+        "w": 304,
+        "h": 31
+      },
+      {
+        "tag": "select",
+        "cls": "form-select form-select-sm",
+        "w": 304,
+        "h": 31
+      },
+      {
+        "tag": "select",
+        "cls": "form-select form-select-sm",
+        "w": 304,
+        "h": 31
+      }
+    ],
+    "smallCount": 35
+  },
+  "/ui/users": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 1575,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-soft btn-sm mt-1",
+        "w": 136,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-soft btn-sm mt-1",
+        "w": 136,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-soft btn-sm mt-1",
+        "w": 136,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-soft btn-sm mt-1",
+        "w": 136,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-soft btn-sm mt-1",
+        "w": 136,
+        "h": 30
+      }
+    ],
+    "smallCount": 14
+  },
+  "/ui/backups": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 566,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 86,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 86,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 86,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 86,
+        "h": 30
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 86,
+        "h": 30
+      }
+    ],
+    "smallCount": 14
+  },
+  "/ui/profile/notifications": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 492,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "input",
+        "cls": "input",
+        "w": 129,
+        "h": 23
+      },
+      {
+        "tag": "input",
+        "cls": "input",
+        "w": 129,
+        "h": 23
+      },
+      {
+        "tag": "select",
+        "cls": "input",
+        "w": 147,
+        "h": 19
+      },
+      {
+        "tag": "input",
+        "cls": "form-check-input",
+        "w": 12,
+        "h": 12
+      },
+      {
+        "tag": "input",
+        "cls": "form-check-input",
+        "w": 12,
+        "h": 12
+      }
+    ],
+    "smallCount": 14
+  },
+  "/ui/requests": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 0,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      }
+    ],
+    "smallCount": 3
+  },
+  "/ui/activity": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 0,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      }
+    ],
+    "smallCount": 3
+  },
+  "/ui/norms": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 1103,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "input",
+        "cls": "form-control form-control-sm",
+        "w": 304,
+        "h": 31
+      },
+      {
+        "tag": "input",
+        "cls": "form-control form-control-sm",
+        "w": 304,
+        "h": 31
+      },
+      {
+        "tag": "input",
+        "cls": "form-control form-control-sm",
+        "w": 304,
+        "h": 31
+      },
+      {
+        "tag": "input",
+        "cls": "form-control form-control-sm",
+        "w": 304,
+        "h": 31
+      },
+      {
+        "tag": "button",
+        "cls": "btn btn-primary btn-sm w-100",
+        "w": 304,
+        "h": 30
+      }
+    ],
+    "smallCount": 8
+  },
+  "/ui/import": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 143,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      }
+    ],
+    "smallCount": 3
+  },
+  "/ui/system": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 858,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      }
+    ],
+    "smallCount": 3
+  },
+  "/ui/batches/29": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 1072,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "close-toast",
+        "w": 23,
+        "h": 18
+      },
+      {
+        "tag": "a",
+        "cls": "btn btn-secondary btn-sm",
+        "w": 307,
+        "h": 30
+      },
+      {
+        "tag": "select",
+        "cls": "form-select form-select-sm",
+        "w": 230,
+        "h": 31
+      },
+      {
+        "tag": "button",
+        "cls": "btn btn-primary btn-sm",
+        "w": 107,
+        "h": 30
+      },
+      {
+        "tag": "input",
+        "cls": "form-check-input",
+        "w": 12,
+        "h": 12
+      }
+    ],
+    "smallCount": 12
+  },
+  "/ui/labels?ids=1,2": {
+    "viewport": 980,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 0,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 109,
+        "h": 30
+      }
+    ],
+    "smallCount": 1
+  },
+  "/ui/lab/journal": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 0,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "input",
+        "cls": "form-control form-control-sm",
+        "w": 140,
+        "h": 31
+      }
+    ],
+    "smallCount": 4
+  },
+  "/ui/profile/2fa": {
+    "viewport": 390,
+    "overflowX": 0,
+    "bad": [],
+    "badCount": 0,
+    "navOverlap": 327,
+    "smallTargets": [
+      {
+        "tag": "button",
+        "cls": "active",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      },
+      {
+        "tag": "button",
+        "cls": "",
+        "w": 26,
+        "h": 24
+      }
+    ],
+    "smallCount": 3
+  }
+}
