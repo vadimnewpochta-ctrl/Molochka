@@ -788,3 +788,69 @@ async def ui_backup_send_email(request: Request, db: AsyncSession = Depends(get_
     return _back("/ui/backups", ok=message if ok else None, err=None if ok else message)
 
 
+# ---------------- Лента уведомлений для браузера ----------------
+@tools_router.get("/api/notifications/poll", name="api_notifications_poll")
+async def api_notifications_poll(since: int = 0, db: AsyncSession = Depends(get_db),
+                                 user: OptionalUser = None):
+    """Новые уведомления пользователя после since (для Notification API)."""
+    if user is None:
+        return {"items": [], "last": since}
+    from app.models import NotificationFeed
+
+    rows = list((await db.scalars(
+        select(NotificationFeed)
+        .where(NotificationFeed.user_id == user.id, NotificationFeed.id > since)
+        .order_by(NotificationFeed.id).limit(30)
+    )).all())
+    last = rows[-1].id if rows else since
+    return {
+        "items": [
+            {"id": row.id, "subject": row.subject, "body": row.body or "",
+             "event": row.event, "created_at": row.created_at.isoformat()}
+            for row in rows
+        ],
+        "last": last,
+    }
+
+
+# ---------------- Журнал действий пользователей ----------------
+@tools_router.get("/ui/activity", response_class=HTMLResponse, name="ui_activity")
+async def ui_activity(request: Request, user_id: int = 0, action: str = "",
+                      db: AsyncSession = Depends(get_db), user: OptionalUser = None):
+    """Человекочитаемый журнал: кто, что и когда делал."""
+    if user is None:
+        return _login_redirect()
+    from app.models import AuditLog, User
+
+    query = select(AuditLog).order_by(AuditLog.created_at.desc()).limit(300)
+    if user_id:
+        query = query.where(AuditLog.user_id == user_id)
+    if action:
+        query = query.where(AuditLog.action.like(f"%{action}%"))
+    rows = list((await db.scalars(query)).all())
+    users = {u.id: u for u in (await db.scalars(select(User))).all()}
+
+    labels = {
+        "batch.created": "создал партию",
+        "batch.quality": "внёс качество",
+        "batch.grade_changed": "изменил сорт",
+        "batch.returned": "вернул партию",
+        "acceptance.created": "создал акт",
+        "acceptance.confirmed": "подтвердил акт",
+        "receipt.created": "оформил квитанцию",
+        "discrepancy.created": "оформил расхождение",
+        "discrepancy.resolved": "закрыл расхождение",
+        "settlement.created": "внёс платёж",
+        "user.created": "создал пользователя",
+        "user.updated": "изменил пользователя",
+        "user.request_approved": "одобрил заявку",
+        "user.request_rejected": "отклонил заявку",
+        "role.permissions_updated": "изменил права роли",
+        "session.revoke": "завершил сессию",
+        "auth.password_reset": "сбросил пароль",
+        "user.password_changed": "сменил свой пароль",
+        "integration.manual_send": "отправил документ в 1С",
+    }
+    ctx = await _ctx(request, db, user, active_page="activity", rows=rows, users=users,
+                     labels=labels, filter_user=user_id, filter_action=action)
+    return _page(request, "activity.html", ctx)

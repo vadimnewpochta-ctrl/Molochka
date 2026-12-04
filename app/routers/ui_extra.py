@@ -399,6 +399,12 @@ async def ui_profile_notifications_save(request: Request, db: AsyncSession = Dep
     form = await request.form()
     email = str(form.get("email", "")).strip()
     telegram_chat_id = str(form.get("telegram_chat_id", "")).strip() or None
+    try:
+        digest_minutes = int(str(form.get("digest_minutes", "15")))
+    except ValueError:
+        digest_minutes = 15
+    if digest_minutes not in (0, 15, 60):
+        digest_minutes = 15
     if email and ("@" not in email or "." not in email.split("@")[-1]):
         return _back("/ui/profile/notifications", err="Некорректный адрес почты")
     events = {key: (form.get(key) == "on") for key in EVENTS}
@@ -406,12 +412,14 @@ async def ui_profile_notifications_save(request: Request, db: AsyncSession = Dep
     row = await db.scalar(select(UserNotification).where(UserNotification.user_id == user.id))
     if row is None:
         row = UserNotification(user_id=user.id, email=email, events=events,
-                               telegram_chat_id=telegram_chat_id, is_active=True)
+                               telegram_chat_id=telegram_chat_id,
+                               digest_minutes=digest_minutes, is_active=True)
         db.add(row)
     else:
         row.email = email
         row.events = events
         row.telegram_chat_id = telegram_chat_id
+        row.digest_minutes = digest_minutes
         row.is_active = bool(email or telegram_chat_id)
     await db.flush()
     if email or telegram_chat_id:

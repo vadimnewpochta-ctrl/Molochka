@@ -16,6 +16,7 @@ from app.models.enums import (
 from app.models.integration import IntegrationLog
 from app.models.planning import IntakePlan
 from app.models.notifications import UserNotification
+from app.models.feed import NotificationFeed
 from app.models.password_reset import PasswordReset
 from app.models.registration import RegistrationRequest
 from app.models.session import LoginEvent, UserSession
@@ -41,6 +42,7 @@ __all__ = [
     "UserSession",
     "UserNotification",
     "PasswordReset",
+    "NotificationFeed",
     "RegistrationRequest",
     "ProductBatch",
     "RawBatchProductBatch",

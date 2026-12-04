@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Журнал действий{% endblock %}
+{% block heading %}Журнал действий{% endblock %}
+{% block subtitle %}Кто, что и когда делал в системе{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:16px">
+    <div class="card-body">
+        <form method="get" action="/ui/activity" class="btn-row" style="flex-wrap:wrap">
+            <select class="form-select" name="user_id" style="max-width:260px">
+                <option value="0">Все пользователи</option>
+                {% for uid, account in users.items() %}
+                <option value="{{ uid }}" {% if filter_user == uid %}selected{% endif %}>{{ account.full_name }} ({{ account.login }})</option>
+                {% endfor %}
+            </select>
+            <input class="form-control" type="text" name="action" value="{{ filter_action }}"
+                   placeholder="действие, например batch." style="max-width:260px">
+            <button class="btn btn-primary" type="submit"><i class="bi bi-funnel"></i>Показать</button>
+            <a class="btn btn-ghost" href="/ui/activity">Сбросить</a>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head"><h3><i class="bi bi-journal-text"></i>Последние действия</h3>
+        <span class="hint card-actions">{{ rows|length }}</span></div>
+    <div class="table-wrap">
+        <table class="grid">
+            <thead><tr><th>Когда</th><th>Кто</th><th>Что сделал</th><th>Объект</th><th>IP</th></tr></thead>
+            <tbody>
+            {% for row in rows %}
+            {% set account = users.get(row.user_id) %}
+            <tr>
+                <td class="tiny muted nowrap">{{ row.created_at|dt }}</td>
+                <td class="strong">{{ account.full_name if account else 'система' }}</td>
+                <td>
+                    {{ labels.get(row.action, row.action) }}
+                    {% if row.new_value and row.new_value is mapping and row.new_value.get('reason') %}
+                    <span class="tiny muted">— {{ row.new_value.get('reason') }}</span>
+                    {% endif %}
+                </td>
+                <td class="tiny muted">{{ row.entity_type }}{% if row.entity_id %} №{{ row.entity_id }}{% endif %}</td>
+                <td class="mono tiny">{{ row.ip_address or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5"><div class="empty"><i class="bi bi-journal"></i><p>Записей нет</p></div></td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

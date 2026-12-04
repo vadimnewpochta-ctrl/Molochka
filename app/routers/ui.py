@@ -461,6 +461,38 @@ async def ui_dashboard(request: Request, db: AsyncSession = Depends(get_db), use
             "open": shift.is_open,
         })
 
+    # Сравнение текущей недели с предыдущей
+    now_local = datetime.now(settings.tz)
+    this_week_start = (now_local - timedelta(days=6)).replace(hour=0, minute=0, second=0, microsecond=0)
+    prev_week_start = this_week_start - timedelta(days=7)
+
+    async def _week_stats(start, end):
+        total_batches = int(await db.scalar(
+            select(func.count()).select_from(RawBatch)
+            .where(RawBatch.arrival_datetime >= start, RawBatch.arrival_datetime < end)
+        ) or 0)
+        weight = float(await db.scalar(
+            select(func.coalesce(func.sum(RawBatch.physical_weight_kg), 0))
+            .where(RawBatch.arrival_datetime >= start, RawBatch.arrival_datetime < end)
+        ) or 0)
+        extra = int(await db.scalar(
+            select(func.count()).select_from(RawBatch)
+            .where(RawBatch.arrival_datetime >= start, RawBatch.arrival_datetime < end,
+                   RawBatch.grade == "экстра")
+        ) or 0)
+        return {"batches": total_batches, "tonnes": round(weight / 1000, 1),
+                "extra": round(extra * 100 / total_batches, 1) if total_batches else 0.0}
+
+    week_current = await _week_stats(this_week_start, now_local + timedelta(days=1))
+    week_previous = await _week_stats(prev_week_start, this_week_start)
+    week_compare = {
+        "current": week_current,
+        "previous": week_previous,
+        "d_tonnes": round(week_current["tonnes"] - week_previous["tonnes"], 1),
+        "d_batches": week_current["batches"] - week_previous["batches"],
+        "d_extra": round(week_current["extra"] - week_previous["extra"], 1),
+    }
+
     ctx = await _ctx(
         request, db, user,
         active_page="dashboard",
@@ -477,6 +509,7 @@ async def ui_dashboard(request: Request, db: AsyncSession = Depends(get_db), use
         recent=recent,
         chart_days=chart_days,
         shift_compare=shift_compare,
+        week_compare=week_compare,
         supplier_rows=supplier_rows,
         target_310=310.0,
         completion=round(min(total_weight / 1000 / 310 * 100, 100), 1),
@@ -521,6 +554,21 @@ async def ui_receiving(request: Request, db: AsyncSession = Depends(get_db), use
         now_local=datetime.now(settings.tz).strftime("%Y-%m-%dT%H:%M"),
     )
     return _page(request, "receiving.html", ctx)
+
+
+@router.get("/receiving/last", name="ui_receiving_last")
+async def ui_receiving_last(db: AsyncSession = Depends(get_db), user: OptionalUser = None):
+    """Открывает форму приёмки с последней партией («как вчера»)."""
+    if user is None:
+        return _login_redirect()
+    from app.models import RawBatch
+
+    last = await db.scalar(
+        select(RawBatch).order_by(RawBatch.created_at.desc()).limit(1)
+    )
+    if last is None:
+        return RedirectResponse("/ui/receiving", status_code=303)
+    return RedirectResponse(f"/ui/receiving?copy={last.id}", status_code=303)
 
 
 @router.post("/receiving", name="ui_receiving_create")

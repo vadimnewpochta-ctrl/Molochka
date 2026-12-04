@@ -88,6 +88,7 @@
                 {{ nav('/ui/system', 'heart-pulse', 'Состояние системы', None, 'users:write') }}
                 {{ nav('/ui/sessions', 'person-badge', 'Сессии и входы', None, 'users:write') }}
                 {{ nav('/ui/requests', 'inbox', 'Заявки на доступ', pending_requests or None, 'users:write') }}
+                {{ nav('/ui/activity', 'journal-text', 'Журнал действий', None, 'users:write') }}
                 {{ nav('/ui/import', 'upload', 'Импорт Excel', None, 'suppliers:read') }}
             </div>
         </div>
@@ -102,6 +103,8 @@
             </div>
             <a class="btn btn-ghost btn-sm btn-block" href="/ui/profile/notifications"
                style="margin-bottom:6px"><i class="bi bi-envelope-at"></i>Мои уведомления</a>
+            <button class="btn btn-ghost btn-sm btn-block" type="button" id="pushEnable"
+                    style="margin-bottom:6px"><i class="bi bi-bell"></i>Уведомления в браузере</button>
             <form method="post" action="/ui/logout">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <button class="btn btn-secondary btn-sm btn-block" type="submit">
@@ -361,5 +364,172 @@
             document.addEventListener('DOMContentLoaded', setupToasts);
         })();
     </script>
+
+<div class="modal fade" id="helpModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-keyboard"></i> Горячие клавиши</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <table class="grid" style="width:100%">
+                    <tbody>
+                    <tr><td class="mono"><kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>глобальный поиск</td></tr>
+                    <tr><td class="mono"><kbd>?</kbd></td><td>эта справка</td></tr>
+                    <tr><td class="mono"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>сохранить форму приёмки</td></tr>
+                    <tr><td class="mono"><kbd>Esc</kbd></td><td>закрыть окно / очистить черновик</td></tr>
+                    <tr><td class="mono"><kbd>Alt</kbd> + <kbd>1</kbd></td><td>на главную</td></tr>
+                    <tr><td class="mono"><kbd>Alt</kbd> + <kbd>2</kbd></td><td>приёмка</td></tr>
+                    <tr><td class="mono"><kbd>Alt</kbd> + <kbd>3</kbd></td><td>лаборатория</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="onboardingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-stars"></i> С чего начать</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                {% if user.role == 'receiver' %}
+                <p class="tiny muted">Вы приёмщик сырья. Обычный порядок работы:</p>
+                <ol style="padding-left:18px;font-size:14px;line-height:1.6">
+                    <li>«Приёмка» → «Новая партия»: поставщик, машина, вес по ТТН.</li>
+                    <li>Для повторной машины — кнопка «Как вчера».</li>
+                    <li>Партия уйдёт в лабораторию, статус видно в списке.</li>
+                    <li>Печать этикетки — из карточки партии.</li>
+                </ol>
+                {% elif user.role == 'lab' %}
+                <p class="tiny muted">Вы лаборант. Порядок работы:</p>
+                <ol style="padding-left:18px;font-size:14px;line-height:1.6">
+                    <li>«Лаборатория» — очередь партий, ожидающих анализа.</li>
+                    <li>Внесите жир, белок, кислотность — сорт определится сам.</li>
+                    <li>Ручная правка сорта требует причины.</li>
+                    <li>Спорные показатели фиксируйте в «Расхождениях».</li>
+                </ol>
+                {% elif user.role == 'economist' %}
+                <p class="tiny muted">Вы экономист. Основное:</p>
+                <ol style="padding-left:18px;font-size:14px;line-height:1.6">
+                    <li>«Расчёты» → акты: проверка сумм и подтверждение.</li>
+                    <li>«Нормы» — цены, доплаты, нормативы качества.</li>
+                    <li>«Аналитика» — рейтинг поставщиков и метрики процесса.</li>
+                </ol>
+                {% elif user.role == 'accountant' %}
+                <p class="tiny muted">Вы бухгалтер. Основное:</p>
+                <ol style="padding-left:18px;font-size:14px;line-height:1.6">
+                    <li>«Взаиморасчёты» — платежи, долг, сверка.</li>
+                    <li>«Отчёты» → пакет для бухгалтерии (ZIP) и Excel-реестр.</li>
+                    <li>Квитанции печатаются из карточки партии.</li>
+                </ol>
+                {% else %}
+                <p class="tiny muted">Коротко о системе:</p>
+                <ol style="padding-left:18px;font-size:14px;line-height:1.6">
+                    <li>Слева — разделы по смыслу: Смена, Учёт, Анализ, Администратор.</li>
+                    <li><kbd>Ctrl</kbd> + <kbd>K</kbd> — поиск партии или поставщика.</li>
+                    <li><kbd>?</kbd> — подсказка по горячим клавишам.</li>
+                    <li>«Мои уведомления» — почта и Telegram по нужным событиям.</li>
+                </ol>
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Понятно</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    function isTyping(el) {
+        if (!el) { return false; }
+        var tag = (el.tagName || '').toLowerCase();
+        return tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
+    }
+
+    function showModal(id) {
+        var el = document.getElementById(id);
+        if (el && window.bootstrap) { new bootstrap.Modal(el).show(); }
+    }
+
+    function setupHelpAndOnboarding() {
+        document.addEventListener('keydown', function (event) {
+            if (isTyping(event.target)) { return; }
+            if (event.key === '?' && !event.ctrlKey && !event.metaKey) {
+                event.preventDefault();
+                showModal('helpModal');
+            }
+            if (event.altKey && !event.ctrlKey && !event.metaKey) {
+                var map = { '1': '/ui', '2': '/ui/receiving', '3': '/ui/lab' };
+                if (map[event.key]) { window.location.href = map[event.key]; }
+            }
+        });
+
+        var KEY = 'milk_onboarded_v2';
+        var seen = null;
+        try { seen = localStorage.getItem(KEY); } catch (e) {}
+        if (!seen) {
+            setTimeout(function () { showModal('onboardingModal'); }, 500);
+        }
+        var onboarding = document.getElementById('onboardingModal');
+        if (onboarding) {
+            onboarding.addEventListener('hidden.bs.modal', function () {
+                try { localStorage.setItem(KEY, '1'); } catch (e) {}
+            });
+        }
+    }
+
+    function setupPush() {
+        var button = document.getElementById('pushEnable');
+        if (!('Notification' in window)) { if (button) { button.style.display = 'none'; } return; }
+        var since = null;
+
+        function refreshLabel() {
+            if (!button) { return; }
+            if (Notification.permission === 'granted') {
+                button.innerHTML = '<i class="bi bi-bell-fill"></i>Уведомления включены';
+            }
+        }
+
+        function poll() {
+            if (Notification.permission !== 'granted') { return; }
+            fetch('/api/notifications/poll?since=' + (since === null ? 0 : since), { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (since === null) { since = data.last; return; }
+                    (data.items || []).forEach(function (item) {
+                        try {
+                            new Notification(item.subject, { body: (item.body || '').slice(0, 180), tag: 'milk-' + item.id });
+                        } catch (e) {}
+                        since = Math.max(since, item.id);
+                    });
+                })
+                .catch(function () {});
+        }
+
+        if (button) {
+            button.addEventListener('click', function () {
+                if (Notification.permission === 'granted') { poll(); return; }
+                Notification.requestPermission().then(function (permission) {
+                    if (permission === 'granted') { refreshLabel(); since = null; poll(); }
+                });
+            });
+        }
+        refreshLabel();
+        if (Notification.permission === 'granted') { poll(); setInterval(poll, 60000); }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        setupHelpAndOnboarding();
+        setupPush();
+    });
+})();
+</script>
+
 </body>
 </html>

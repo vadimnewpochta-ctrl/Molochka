@@ -276,6 +276,8 @@ def ui_required_permission(method: str, path: str) -> str | None:
         return "users:write"
     if path.startswith("/ui/requests"):
         return "users:write"
+    if path.startswith("/ui/activity"):
+        return "users:write"
     if path.startswith("/ui/board"):
         return "batches:read"
     if path.startswith("/ui/shift"):

@@ -9,6 +9,49 @@
 {% endblock %}
 
 {% block content %}
+{% if week_compare %}
+<div class="card" style="margin-bottom:16px">
+    <div class="card-head"><h3><i class="bi bi-calendar-week"></i>Эта неделя к прошлой</h3>
+        <span class="hint card-actions">7 дней</span></div>
+    <div class="card-body">
+        <div class="grid-2" style="gap:24px">
+            <div>
+                <div class="tiny muted" style="text-transform:uppercase;letter-spacing:.06em">Сейчас</div>
+                <div style="display:flex;gap:24px;margin-top:4px">
+                    <div><span class="strong" style="font-size:22px">{{ week_compare.current.tonnes }}</span>
+                        <span class="tiny muted">т</span></div>
+                    <div><span class="strong" style="font-size:22px">{{ week_compare.current.batches }}</span>
+                        <span class="tiny muted">партий</span></div>
+                    <div><span class="strong" style="font-size:22px">{{ week_compare.current.extra }}%</span>
+                        <span class="tiny muted">экстра</span></div>
+                </div>
+            </div>
+            <div>
+                <div class="tiny muted" style="text-transform:uppercase;letter-spacing:.06em">Прошлая</div>
+                <div style="display:flex;gap:24px;margin-top:4px">
+                    <div><span class="strong" style="font-size:22px">{{ week_compare.previous.tonnes }}</span>
+                        <span class="tiny muted">т</span></div>
+                    <div><span class="strong" style="font-size:22px">{{ week_compare.previous.batches }}</span>
+                        <span class="tiny muted">партий</span></div>
+                    <div><span class="strong" style="font-size:22px">{{ week_compare.previous.extra }}%</span>
+                        <span class="tiny muted">экстра</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="tiny" style="margin-top:12px">
+            {% set d = week_compare.d_tonnes %}
+            <span class="tag {{ 'st-success' if d >= 0 else 'st-returned' }}">
+                {{ '+' if d > 0 }}{{ d }} т</span>
+            <span class="tiny muted" style="margin-left:6px">к прошлой неделе</span>
+            {% if week_compare.d_extra %}
+            <span class="tag {{ 'st-success' if week_compare.d_extra >= 0 else 'st-lab_control' }}" style="margin-left:8px">
+                {{ '+' if week_compare.d_extra > 0 }}{{ week_compare.d_extra }} % «экстра»</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <div class="card" style="margin-bottom:16px">
     <div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px">
         <span class="tiny muted" style="margin-right:6px">Быстрые действия:</span>

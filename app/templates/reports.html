@@ -1,5 +1,45 @@
 {% extends "base.html" %}
-{% block title %}Отчёты{% endblock %}
+{% block title %}Отчёты
+<script>
+(function () {
+    var KEY = 'milk_reports_filters';
+    var ids = ['fFrom', 'fTo', 'fSupplier', 'fGrade', 'fRegion'];
+    function save() {
+        var data = {};
+        ids.forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) { data[id] = el.value; }
+        });
+        try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+    }
+    function restore() {
+        var raw = null;
+        try { raw = localStorage.getItem(KEY); } catch (e) {}
+        if (!raw) { return; }
+        try {
+            var data = JSON.parse(raw);
+            ids.forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el && data[id] !== undefined) { el.value = data[id]; }
+            });
+            if (typeof loadReports === 'function') { loadReports(); }
+        } catch (e) {}
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        restore();
+        ids.forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) { el.addEventListener('change', save); }
+        });
+        var oldReset = window.resetFilters;
+        window.resetFilters = function () {
+            try { localStorage.removeItem(KEY); } catch (e) {}
+            if (typeof oldReset === 'function') { oldReset(); }
+        };
+    });
+})();
+</script>
+{% endblock %}
 {% block heading %}Отчётность{% endblock %}
 {% block subtitle %}Реестры поставок, качество, взаиморасчёты и прослеживаемость с выгрузкой в Excel и PDF{% endblock %}
 

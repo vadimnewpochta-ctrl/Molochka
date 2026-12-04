@@ -27,6 +27,16 @@
                         лично вам, не в общий чат.</span>
                 </label>
 
+                <label class="field">
+                    <span class="field-label">Как часто присылать</span>
+                    <select class="input" name="digest_minutes">
+                        <option value="0" {% if row and row.digest_minutes == 0 %}selected{% endif %}>Сразу, каждое событие</option>
+                        <option value="15" {% if not row or row.digest_minutes == 15 %}selected{% endif %}>Сводкой раз в 15 минут</option>
+                        <option value="60" {% if row and row.digest_minutes == 60 %}selected{% endif %}>Сводкой раз в час</option>
+                    </select>
+                    <span class="hint">Срочные письма (доступ, сброс пароля) всегда приходят сразу.</span>
+                </label>
+
                 <div class="field-label" style="margin-top:14px">Какие события присылать</div>
                 <div style="display:grid;gap:8px;margin-top:6px">
                     {% for key, label in events.items() %}
