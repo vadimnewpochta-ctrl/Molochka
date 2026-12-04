@@ -1,5 +1,5 @@
 /* Service worker: офлайн-оболочка приложения (см. ТЗ 14.6 — работа при нестабильной связи). */
-const CACHE = 'milk-supply-v1';
+const CACHE = 'milk-supply-v2';
 const SHELL = [
     '/static/css/app.css',
     '/static/css/theme.css',
@@ -35,13 +35,6 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    event.respondWith(
-        fetch(request)
-            .then((response) => {
-                const copy = response.clone();
-                caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
-                return response;
-            })
-            .catch(() => caches.match(request))
-    );
+    // Страницы всегда из сети; кэш — только если сети нет совсем
+    event.respondWith(fetch(request).catch(() => caches.match(request)));
 });

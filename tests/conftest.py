@@ -5,6 +5,11 @@ milk_supply_test на локальном сервере). Перед кажды�
 """
 from __future__ import annotations
 
+import os
+
+# В тестах документация и метрики доступны локальному клиенту
+os.environ["DOCS_ALLOWED_IPS"] = "127.0.0.1,::1,testclient"
+
 import json
 from typing import AsyncIterator
 

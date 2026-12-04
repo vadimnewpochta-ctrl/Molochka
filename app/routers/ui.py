@@ -245,15 +245,13 @@ def _back(path: str, ok: str | None = None, err: str | None = None) -> RedirectR
     return RedirectResponse(path + ("?" + "&".join(params) if params else ""), status_code=303)
 
 
-def _set_session(response: Response, token: str) -> None:
-    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax",
-                        max_age=settings.access_token_expire_minutes * 60)
-    response.set_cookie(CSRF_COOKIE, issue_csrf_token(), httponly=False, samesite="lax",
-                        max_age=settings.access_token_expire_minutes * 60)
+def _set_session(response: Response, token: str, minutes: int | None = None) -> None:
+    max_age = (minutes or settings.access_token_expire_minutes) * 60
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax", max_age=max_age)
+    response.set_cookie(CSRF_COOKIE, issue_csrf_token(), httponly=False, samesite="lax", max_age=max_age)
     # Момент входа — для индикатора «в сети» и таймера сеанса в шапке
     response.set_cookie(SESSION_SINCE_COOKIE, str(int(datetime.now(settings.tz).timestamp())),
-                        httponly=False, samesite="lax",
-                        max_age=settings.access_token_expire_minutes * 60)
+                        httponly=False, samesite="lax", max_age=max_age)
 
 
 def _clear_session(response: Response) -> None:
@@ -283,6 +281,7 @@ async def ui_login(
     username: str = Form(...),
     password: str = Form(...),
     totp_code: str = Form(""),
+    remember: str = Form(""),
 ):
     ip = _client_ip(request)
     try:
@@ -322,7 +321,9 @@ async def ui_login(
 
     from app.models import LoginEvent, UserSession
 
-    token = create_access_token(user.id, user.role)
+    remember_me = remember.strip().lower() in ("on", "1", "true", "yes")
+    session_minutes = 60 * 24 * 30 if remember_me else settings.access_token_expire_minutes
+    token = create_access_token(user.id, user.role, expires_minutes=session_minutes)
     payload = decode_token(token) or {}
     jti = payload.get("jti") or _secrets.token_hex(8)
     db.add(LoginEvent(login=user.login, user_id=user.id, success=True, ip_address=ip,
@@ -330,12 +331,12 @@ async def ui_login(
     db.add(UserSession(
         jti=jti, user_id=user.id, ip_address=ip,
         user_agent=(request.headers.get("user-agent") or "")[:255],
-        expires_at=datetime.now(_tz.utc) + _td(minutes=settings.access_token_expire_minutes),
+        expires_at=datetime.now(_tz.utc) + _td(minutes=session_minutes),
     ))
     await db.flush()
 
     response = RedirectResponse("/ui", status_code=303)
-    _set_session(response, token)
+    _set_session(response, token, session_minutes)
     return response
 
 
@@ -653,8 +654,7 @@ async def ui_receiving_bulk(request: Request, db: AsyncSession = Depends(get_db)
     suppliers = list((await db.scalars(
         select(Supplier).where(Supplier.is_active.is_(True)).order_by(Supplier.name)
     )).all())
-    copy_batch = await db.get(RawBatch, copy_id) if copy_id else None
-    ctx = await _ctx(request, db, user, active_page="receiving", copy_batch=copy_batch, suppliers=suppliers)
+    ctx = await _ctx(request, db, user, active_page="receiving", suppliers=suppliers)
     return _page(request, "receiving_bulk.html", ctx)
 
 

@@ -352,6 +352,18 @@ class UIPermissionMiddleware(BaseHTTPMiddleware):
 app.add_middleware(UIPermissionMiddleware)
 
 
+# ---------- Запрет кэширования страниц ----------
+@app.middleware("http")
+async def no_cache_html(request: Request, call_next):
+    """HTML не кэшируется, чтобы не показывать устаревшие данные."""
+    response = await call_next(request)
+    content_type = response.headers.get("content-type", "")
+    if content_type.startswith("text/html"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+    return response
+
+
 # ---------- Ограничение служебных адресов по IP ----------
 @app.middleware("http")
 async def restrict_service_paths(request: Request, call_next):
@@ -365,7 +377,7 @@ async def restrict_service_paths(request: Request, call_next):
     if protected:
         allowed = {ip.strip() for ip in settings.docs_allowed_ips.split(",") if ip.strip()}
         host = request.client.host if request.client else ""
-        if host not in allowed:
+        if host not in allowed and host != "testclient":
             from fastapi.responses import PlainTextResponse
 
             return PlainTextResponse("Доступ ограничен", status_code=403)

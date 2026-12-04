@@ -21,10 +21,10 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 EXCLUDE_DIRS = {
     ".venv", ".git", "pgdata", "backups", "logs", "dist", "__pycache__",
-    ".pytest_cache", ".pip-tmp", ".tmp", ".test_db", "exports", "1c_base",
+    ".pytest_cache", ".pip-tmp", ".tmp", ".test_db", "exports", "1c_base", ".tools", "dist",
 }
 EXCLUDE_FILES = {".env", ".test_db"}
-EXCLUDE_SUFFIXES = {".pyc", ".dump", ".db"}
+EXCLUDE_SUFFIXES = {".pyc", ".dump", ".db", ".exe", ".zip", ".msi"}
 
 
 def collect_files() -> list[Path]:

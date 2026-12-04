@@ -20,6 +20,11 @@
     <link href="/static/vendor/bootstrap-icons.min.css" rel="stylesheet">
     <link href="/static/css/app.css" rel="stylesheet">
     <link href="/static/css/theme.css" rel="stylesheet">
+    <link rel="manifest" href="/static/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+    <meta name="theme-color" content="#0f5a46">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Приёмка сырья">
     <style>
         html, body { height: 100%; }
         body { background: var(--bg); }
@@ -63,15 +68,6 @@
         .auth-card { width: min(380px, 100%); }
         .auth-title { font-family: Georgia, "Iowan Old Style", "Times New Roman", serif; font-size: 24px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 4px; }
         .auth-sub { font-size: 12.5px; color: var(--muted); margin: 0 0 22px; max-width: 34ch; }
-
-        .demo-accounts { display: grid; gap: 5px; margin-top: 18px; }
-        .demo-accounts button {
-            display: flex; justify-content: space-between; align-items: center;
-            border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px;
-            padding: 6px 10px; font-size: 12px; color: var(--ink-2); width: 100%;
-        }
-        .demo-accounts button:hover { background: var(--accent-bg); border-color: #d6e4ff; }
-        .demo-accounts code { font-size: 11px; color: var(--muted); }
 
         @media (max-width: 900px) {
             .auth { grid-template-columns: 1fr; }
@@ -126,7 +122,14 @@
                 </div>
                 <div style="margin-bottom:16px">
                     <label for="passInput">Пароль</label>
-                    <input class="form-control" type="password" name="password" id="passInput" required autocomplete="current-password">
+                    <div style="position:relative">
+                        <input class="form-control" type="password" name="password" id="passInput" required
+                               autocomplete="current-password" style="padding-right:46px">
+                        <button type="button" id="togglePass" aria-label="Показать пароль"
+                                style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;padding:6px 8px;cursor:pointer;color:var(--muted)">
+                            <i class="bi bi-eye" id="togglePassIcon"></i>
+                        </button>
+                    </div>
                 </div>
                 <div style="margin-bottom:16px">
                     <label for="totpInput">Код 2FA <span class="muted" style="font-weight:400">(если включена)</span></label>
@@ -134,6 +137,10 @@
                            placeholder="000000" autocomplete="one-time-code"
                            {% if need_totp %}required autofocus{% endif %}>
                 </div>
+                <label style="display:flex;gap:8px;align-items:center;margin-bottom:14px;font-size:14px;cursor:pointer">
+                    <input type="checkbox" name="remember" value="on" style="width:16px;height:16px">
+                    <span>Запомнить меня на 30 дней</span>
+                </label>
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                     <a class="tiny muted" href="/ui/request-access">Нет доступа? Оставить заявку</a>
                     <a class="tiny muted" href="/ui/forgot-password">Забыли пароль?</a>
@@ -143,16 +150,6 @@
                 </button>
             </form>
 
-            <div class="demo-accounts">
-                <div class="tiny muted" style="margin:6px 0 3px">Быстрый вход (демо-пароль demo12345):</div>
-                <button type="button" onclick="fill('admin','admin123')"><span>Администратор</span><code>admin / admin123</code></button>
-                <button type="button" onclick="fill('receiver','demo12345')"><span>Приёмщик</span><code>receiver</code></button>
-                <button type="button" onclick="fill('lab','demo12345')"><span>Лаборант</span><code>lab</code></button>
-                <button type="button" onclick="fill('economist','demo12345')"><span>Экономист</span><code>economist</code></button>
-                <button type="button" onclick="fill('accountant','demo12345')"><span>Бухгалтер</span><code>accountant</code></button>
-                <button type="button" onclick="fill('manager','demo12345')"><span>Руководитель</span><code>manager</code></button>
-            </div>
-
             <p class="tiny muted" style="margin-top:18px;text-align:center">
                 <i class="bi bi-shield-lock"></i> Соединение защищено, действия фиксируются в журнале аудита
             </p>
@@ -160,11 +157,6 @@
     </main>
 </div>
 <script>
-    function fill(login, pass) {
-        document.getElementById('loginInput').value = login;
-        document.getElementById('passInput').value = pass;
-        document.getElementById('passInput').focus();
-    }
 
     (function () {
         var root = document.documentElement;
@@ -181,6 +173,21 @@
         mark(root.getAttribute('data-theme') || 'light');
         buttons.forEach(function (b) {
             b.addEventListener('click', function () { apply(b.dataset.themeValue); });
+        });
+    })();
+</script>
+
+<script>
+    (function () {
+        var button = document.getElementById('togglePass');
+        var input = document.getElementById('passInput');
+        var icon = document.getElementById('togglePassIcon');
+        if (!button || !input) { return; }
+        button.addEventListener('click', function () {
+            var visible = input.type === 'text';
+            input.type = visible ? 'password' : 'text';
+            if (icon) { icon.className = visible ? 'bi bi-eye' : 'bi bi-eye-slash'; }
+            button.setAttribute('aria-label', visible ? 'Показать пароль' : 'Скрыть пароль');
         });
     })();
 </script>

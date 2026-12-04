@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import os
+
 import http.cookiejar
 import json
 import sys
@@ -87,7 +89,7 @@ def check(name: str, client: Client, method: str, path: str,
 
 def main() -> int:
     admin = Client()
-    print("вход:", admin.login("admin", "admin123"))
+    print("вход:", admin.login("admin", os.getenv("ADMIN_PASSWORD", "admin123")))
     problems = 0
 
     # --- Пользователи ---
@@ -115,7 +117,7 @@ def main() -> int:
     admin.call("POST", f"/ui/users/{receiver['id']}/toggle", {"csrf_token": admin.csrf})
 
     if not check("пользователь: смена пароля (свой)", admin, "POST", "/ui/profile/password",
-                 {"csrf_token": admin.csrf, "old_password": "admin123", "new_password": "admin123"}):
+                 {"csrf_token": admin.csrf, "old_password": os.getenv("ADMIN_PASSWORD", "admin123"), "new_password": os.getenv("ADMIN_PASSWORD", "admin123")}):
         problems += 1
 
     # --- Роли / права ---

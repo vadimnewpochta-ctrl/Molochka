@@ -21,3 +21,5 @@ pgdata/
 *.db
 *.dump
 *.dump.sha256
+.tools/
+dist/
