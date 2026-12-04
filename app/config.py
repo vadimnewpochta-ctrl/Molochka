@@ -91,6 +91,7 @@ class Settings(BaseSettings):
     backup_dir: str = Field(default=r"C:\moloko\backups", validation_alias="BACKUP_DIR")
     pg_dump_path: str = Field(default="", validation_alias="PG_DUMP")
     seed_demo_data: bool = Field(default=True, validation_alias="SEED_DEMO")
+    notify_digest_minutes: int = Field(default=15, validation_alias="NOTIFY_DIGEST_MINUTES")
     debt_alert_days: int = Field(default=14, validation_alias="DEBT_ALERT_DAYS")
     docs_allowed_ips: str = Field(default="127.0.0.1,::1", validation_alias="DOCS_ALLOWED_IPS")
     audit_retention_days: int = Field(default=365, validation_alias="AUDIT_RETENTION_DAYS")

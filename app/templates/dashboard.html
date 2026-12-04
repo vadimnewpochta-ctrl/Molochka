@@ -9,7 +9,28 @@
 {% endblock %}
 
 {% block content %}
-<div class="stat-grid" style="margin-bottom:16px">
+<div class="card" style="margin-bottom:16px">
+    <div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px">
+        <span class="tiny muted" style="margin-right:6px">Быстрые действия:</span>
+        {% if 'batches:write' in perms %}
+        <a class="btn btn-primary btn-sm" href="/ui/receiving"><i class="bi bi-plus-lg"></i>Новая приёмка</a>
+        {% endif %}
+        {% if 'batches:lab' in perms %}
+        <a class="btn btn-secondary btn-sm" href="/ui/lab"><i class="bi bi-clipboard2-pulse"></i>Лаборатория</a>
+        {% endif %}
+        <a class="btn btn-secondary btn-sm" href="/ui/shift"><i class="bi bi-clock-history"></i>Смена</a>
+        {% if 'reports:read' in perms %}
+        <a class="btn btn-secondary btn-sm" href="/ui/reports"><i class="bi bi-file-earmark-text"></i>Отчёты</a>
+        {% endif %}
+        {% if 'users:write' in perms %}
+        <a class="btn btn-secondary btn-sm" href="/ui/requests"><i class="bi bi-inbox"></i>Заявки
+            {% if pending_requests %}<span class="tag st-lab_control">{{ pending_requests }}</span>{% endif %}</a>
+        {% endif %}
+        <button class="btn btn-ghost btn-sm" type="button" onclick="openSearch && openSearch()">
+            <i class="bi bi-search"></i>Поиск <span class="tiny muted">Ctrl+K</span>
+        </button>
+    </div>
+</div><div class="stat-grid" style="margin-bottom:16px">
     <div class="stat">
         <div class="stat-top"><i class="bi bi-truck"></i>Партий за сегодня</div>
         <div class="stat-value">{{ today_count }}</div>

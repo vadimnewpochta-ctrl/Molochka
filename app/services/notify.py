@@ -38,6 +38,12 @@ EVENTS = {
 }
 
 
+# События, которые копятся и уходят сводкой (мгновенно — только пароли и документы)
+DIGEST_EVENTS = {"discrepancies", "returns", "integrations", "stuck", "quality", "debts", "requests"}
+_digest_queue: list[dict] = []
+_digest_lock = asyncio.Lock()
+
+
 def _cfg():
     from app.config import settings
 
@@ -148,8 +154,20 @@ async def _personal_recipients(event: str | None) -> list[tuple[str | None, str 
 
 async def notify(subject: str, text: str, event: str | None = None,
                  pdf: bytes | None = None, pdf_name: str = "document.pdf") -> dict[str, bool]:
-    """Отправляет уведомление в общие каналы и личные почты подписчиков события."""
+    """Отправляет уведомление в общие каналы и личные почты подписчиков события.
+
+    Если включена сводка (NOTIFY_DIGEST_MINUTES > 0) и событие не срочное,
+    сообщение попадает в очередь и уходит одним письмом позже.
+    """
     settings = _cfg()
+    if event in DIGEST_EVENTS and pdf is None and settings.notify_digest_minutes > 0:
+        async with _digest_lock:
+            duplicate = any(item["subject"] == subject and item["text"] == text
+                            for item in _digest_queue)
+            if not duplicate:
+                _digest_queue.append({"event": event, "subject": subject, "text": text})
+        log.info("Уведомление отложено в сводку: %s", subject)
+        return {"telegram": False, "email": False, "queued": True}
     results = {"telegram": False, "email": False}
 
     if pdf:
@@ -285,3 +303,81 @@ async def shift_closed(summary: str, pdf: bytes | None = None) -> dict[str, bool
         pdf=pdf,
         pdf_name="shift_summary.pdf",
     )
+
+
+async def flush_digest() -> dict[str, bool]:
+    """Отправляет накопленные уведомления одной сводкой."""
+    settings = _cfg()
+    async with _digest_lock:
+        items = list(_digest_queue)
+        _digest_queue.clear()
+    if not items:
+        return {"telegram": False, "email": False}
+
+    subject = f"Сводка уведомлений — {len(items)}"
+    lines = []
+    for item in items:
+        short = item["text"].replace("\n", " ")[:180]
+        lines.append(f"• {item['subject']}: {short}")
+    body = "\n".join(lines)
+
+    results = {"telegram": False, "email": False}
+    results["telegram"] = await _telegram(f"<b>{subject}</b>\n{body}")
+    if settings.smtp_host and settings.notify_email_to:
+        results["email"] = await asyncio.to_thread(
+            _email_sync, subject, f"{subject}\n\n{body}", None, None
+        )
+
+    # Личные подписки: каждому — только его события из сводки
+    events = {item["event"] for item in items}
+    try:
+        from sqlalchemy import select
+
+        from app.db import session_scope
+        from app.models import User, UserNotification
+
+        async with session_scope() as db:
+            rows = (await db.execute(
+                select(UserNotification.email, UserNotification.telegram_chat_id, UserNotification.events)
+                .join(User, User.id == UserNotification.user_id)
+                .where(UserNotification.is_active.is_(True), User.is_active.is_(True))
+            )).all()
+        for email, chat_id, subscription in rows:
+            subscription = subscription or {}
+            own = [item for item in items if subscription.get(item["event"])]
+            if not own:
+                continue
+            own_body = "\n".join(
+                f"• {item['subject']}: {item['text'].replace(chr(10), ' ')[:180]}" for item in own
+            )
+            if chat_id:
+                try:
+                    await _telegram(f"<b>Сводка уведомлений — {len(own)}</b>\n{own_body}", [chat_id])
+                except Exception:  # noqa: BLE001
+                    pass
+            if email and email != settings.notify_email_to:
+                try:
+                    await asyncio.to_thread(
+                        _email_sync, f"Сводка уведомлений — {len(own)}",
+                        f"Сводка уведомлений — {len(own)}\n\n{own_body}", email, None,
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+    except Exception as exc:  # noqa: BLE001
+        log.warning("Личные сводки: %s", exc)
+
+    log.info("Сводка отправлена: %s уведомлений", len(items))
+    return results
+
+
+async def digest_loop() -> None:
+    """Фоновая отправка сводок с заданной периодичностью."""
+    settings = _cfg()
+    while True:
+        await asyncio.sleep(max(settings.notify_digest_minutes, 1) * 60)
+        try:
+            await flush_digest()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Сводка уведомлений: %s", exc)

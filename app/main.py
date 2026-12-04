@@ -85,6 +85,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     alerts_task = None
     quality_task = None
     debt_task = None
+    digest_task = None
     if settings.telegram_bot_token and settings.telegram_chat_id and not _os.getenv("MILK_NO_BOT") \
             and "pytest" not in _sys.modules:
         from app.services.alerts import stuck_watch_loop
@@ -92,6 +93,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         from app.services.alerts import debt_watch_loop, quality_watch_loop
         quality_task = asyncio.create_task(quality_watch_loop())
         debt_task = asyncio.create_task(debt_watch_loop())
+        from app.services.notify import digest_loop
+        digest_task = asyncio.create_task(digest_loop())
         logger.info("Контроль зависших партий запущен (порог 15 мин)")
 
     try:
@@ -104,6 +107,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             quality_task.cancel()
         if debt_task is not None:
             debt_task.cancel()
+        if digest_task is not None:
+            digest_task.cancel()
         if bot_task is not None:
             bot_task.cancel()
             try:

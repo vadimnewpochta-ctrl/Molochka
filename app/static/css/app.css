@@ -576,3 +576,100 @@ code { color: var(--accent-ink); background: var(--accent-bg); padding: 1px 5px;
     .topbar-titles .crumbs { font-size: 11px; }
     h1 { font-size: 22px; }
 }
+
+/* --- Тосты (всплывающие сообщения) --- */
+.flash {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 1080;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 390px;
+    pointer-events: none;
+}
+.flash .alert {
+    pointer-events: auto;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, .18);
+    animation: toastIn .22s ease-out both;
+    margin: 0;
+}
+.flash .alert.hide {
+    animation: toastOut .2s ease-in both;
+}
+.flash .alert .close-toast {
+    margin-left: auto;
+    background: none;
+    border: 0;
+    color: inherit;
+    opacity: .55;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+}
+.flash .alert .close-toast:hover { opacity: 1; }
+@keyframes toastIn {
+    from { opacity: 0; transform: translateY(-8px) scale(.98); }
+    to   { opacity: 1; transform: none; }
+}
+@keyframes toastOut {
+    from { opacity: 1; }
+    to   { opacity: 0; transform: translateY(-6px); }
+}
+
+/* --- Таблицы: липкая шапка, зебра, подсветка строки --- */
+.table-wrap { max-height: 68vh; overflow: auto; }
+.table-wrap table.grid thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface, #fff);
+    box-shadow: inset 0 -1px 0 var(--line-2, #e5e7eb);
+}
+.table-wrap table.grid tbody tr:nth-child(even) td { background: rgba(15, 90, 70, .025); }
+.table-wrap table.grid tbody tr:hover td { background: rgba(15, 90, 70, .06); }
+
+/* --- Появление карточек --- */
+.card, .stat { animation: cardIn .22s ease-out both; }
+@keyframes cardIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* --- Нижняя навигация на телефоне --- */
+.mobile-nav { display: none; }
+@media (max-width: 640px) {
+    .mobile-nav {
+        display: flex;
+        position: fixed;
+        left: 0; right: 0; bottom: 0;
+        z-index: 1040;
+        background: var(--surface, #fff);
+        border-top: 1px solid var(--line-2, #e5e7eb);
+        padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+        justify-content: space-around;
+        gap: 2px;
+        box-shadow: 0 -6px 20px rgba(15, 23, 42, .08);
+    }
+    .mobile-nav a {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 6px 2px;
+        font-size: 10.5px;
+        color: var(--muted, #6b7280);
+        text-decoration: none;
+        border-radius: 8px;
+    }
+    .mobile-nav a i { font-size: 18px; }
+    .mobile-nav a.active { color: var(--accent, #0f5a46); background: rgba(15, 90, 70, .08); }
+    .main { padding-bottom: 74px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card, .stat, .flash .alert { animation: none !important; }
+    * { transition-duration: .01ms !important; }
+}

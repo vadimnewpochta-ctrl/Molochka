@@ -147,16 +147,24 @@
             {% if flash_ok or flash_err %}
             <div class="flash">
                 {% if flash_ok %}
-                <div class="alert alert-ok" data-autohide="6000"><i class="bi bi-check-circle"></i><div>{{ flash_ok }}</div></div>
+                <div class="alert alert-ok" data-autohide="6000"><i class="bi bi-check-circle"></i><div>{{ flash_ok }}</div><button class="close-toast" type="button" aria-label="Закрыть">&times;</button></div>
                 {% endif %}
                 {% if flash_err %}
-                <div class="alert alert-err"><i class="bi bi-exclamation-triangle"></i><div>{{ flash_err }}</div></div>
+                <div class="alert alert-err" data-autohide="9000"><i class="bi bi-exclamation-triangle"></i><div>{{ flash_err }}</div><button class="close-toast" type="button" aria-label="Закрыть">&times;</button></div>
                 {% endif %}
             </div>
             {% endif %}
             {% block content %}{% endblock %}
         </div>
     </main>
+    <nav class="mobile-nav" aria-label="Быстрая навигация">
+        {{ nav('/ui', 'grid-1x2', 'Обзор', None, None) }}
+        {{ nav('/ui/receiving', 'truck', 'Приёмка', None, 'batches:read') }}
+        {{ nav('/ui/scan', 'upc-scan', 'Сканер', None, 'batches:read') }}
+        {{ nav('/ui/lab', 'clipboard2-pulse', 'Лаборатория', None, 'batches:read') }}
+        {{ nav('/ui/reports', 'file-earmark-text', 'Отчёты', None, 'reports:read') }}
+    </nav>
+
 </div>
 <script src="/static/vendor/bootstrap.bundle.min.js"></script>
 <script>
@@ -336,5 +344,22 @@
         modalEl.addEventListener('shown.bs.modal', function () { input.focus(); });
     })();
 </script>
+<script>
+        (function () {
+            function setupToasts() {
+                document.querySelectorAll('.flash .alert').forEach(function (toast) {
+                    var close = toast.querySelector('.close-toast');
+                    var hide = function () {
+                        toast.classList.add('hide');
+                        setTimeout(function () { toast.remove(); }, 220);
+                    };
+                    if (close) { close.addEventListener('click', hide); }
+                    var delay = parseInt(toast.getAttribute('data-autohide') || '0', 10);
+                    if (delay > 0) { setTimeout(hide, delay); }
+                });
+            }
+            document.addEventListener('DOMContentLoaded', setupToasts);
+        })();
+    </script>
 </body>
 </html>
