@@ -135,7 +135,18 @@ def main() -> int:
 
     # --- Поставщики ---
     _, _, body = admin.call("GET", "/api/suppliers?limit=1")
-    supplier = json.loads(body)["items"][0]
+    items = json.loads(body)["items"]
+    if not items:
+        admin.call("POST", "/ui/suppliers", {
+            "csrf_token": admin.csrf, "name": "КФХ «Проверка интерфейса»",
+            "unp": "190000009", "contract_number": "QA-1", "contract_date": "2026-12-01",
+            "region": "Сморгонский", "supplier_type": "farm",
+            "base_fat_percent": "3.5", "base_protein_percent": "3.0",
+            "base_price_per_kg": "0,95", "phone": "", "address": "",
+        })
+        _, _, body = admin.call("GET", "/api/suppliers?limit=1")
+        items = json.loads(body)["items"]
+    supplier = items[0]
     if not check("поставщик: изменить карточку", admin, "POST", f"/ui/suppliers/{supplier['id']}",
                  {"csrf_token": admin.csrf, "name": supplier["name"], "region": supplier.get("region") or "Сморгонский",
                   "unp": supplier.get("unp") or "", "contract_no": supplier.get("contract_no") or "",

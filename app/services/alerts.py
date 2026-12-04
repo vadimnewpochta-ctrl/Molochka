@@ -55,7 +55,7 @@ async def quality_watch_loop(interval: int = 3600) -> None:
     """Раз в час: падение жира или рост кислотности у поставщика за 5 партий."""
     from sqlalchemy import select as _select
 
-    from app.models import QualityIndicator, RawBatch
+    from app.models import RawBatch
     from app.services import notify as notify_service
 
     while True:
@@ -63,9 +63,9 @@ async def quality_watch_loop(interval: int = 3600) -> None:
             async with session_scope() as db:
                 rows = (await db.execute(
                     _select(RawBatch.supplier_id, RawBatch.id,
-                            QualityIndicator.fat_percent, QualityIndicator.acidity,
-                            QualityIndicator.created_at)
-                    .join(QualityIndicator, QualityIndicator.batch_id == RawBatch.id)
+                            RawBatch.fat_percent, RawBatch.acidity,
+                            RawBatch.arrival_datetime)
+                    .where(RawBatch.fat_percent.isnot(None) | RawBatch.acidity.isnot(None))
                     .order_by(RawBatch.arrival_datetime.desc()).limit(500)
                 )).all()
             per_supplier: dict[int, list] = {}
@@ -105,6 +105,7 @@ _debt_notified: dict[int, str] = {}
 async def debt_watch_loop(interval: int = 86400) -> None:
     """Раз в сутки: долг поставщику не закрыт дольше DEBT_ALERT_DAYS дней."""
     from sqlalchemy import func as _func
+    from sqlalchemy import select as _select
 
     from app.models import Acceptance, Settlement, Supplier
     from app.services import notify as notify_service
