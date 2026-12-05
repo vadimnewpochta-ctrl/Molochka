@@ -688,5 +688,30 @@
 })();
 </script>
 
+<script>
+(function () {
+    function fixMobileNav() {
+        var nav = document.querySelector(".mobile-nav");
+        if (!nav) { return; }
+        var vv = window.visualViewport;
+        var offset = 0;
+        if (vv) {
+            offset = Math.max(0, Math.round(window.innerHeight - (vv.offsetTop + vv.height)));
+        }
+        nav.style.bottom = offset + "px";
+        var main = document.querySelector(".main");
+        if (main) { main.style.paddingBottom = (74 + offset) + "px"; }
+    }
+    window.addEventListener("load", fixMobileNav);
+    window.addEventListener("resize", fixMobileNav);
+    window.addEventListener("orientationchange", fixMobileNav);
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", fixMobileNav);
+        window.visualViewport.addEventListener("scroll", fixMobileNav);
+    }
+    document.addEventListener("DOMContentLoaded", fixMobileNav);
+})();
+</script>
+
 </body>
 </html>

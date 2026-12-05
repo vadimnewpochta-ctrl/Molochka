@@ -742,3 +742,21 @@ code { color: var(--accent-ink); background: var(--accent-bg); padding: 1px 5px;
     .user-btn { padding: 3px; }
     .top-panel { position: fixed; left: 10px; right: 10px; top: 62px; max-width: none; }
 }
+
+/* --- График приёмки: не растягивает страницу на телефоне --- */
+.chart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    height: 130px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+}
+.chart-bars > div { flex: 1 0 26px; min-width: 26px; }
+@media (max-width: 640px) {
+    .chart-bars { gap: 5px; }
+    .chart-bars > div { flex: 1 0 22px; min-width: 22px; }
+    .chart-bars .tiny { font-size: 9px !important; }
+}
