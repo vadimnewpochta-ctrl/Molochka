@@ -210,7 +210,8 @@ async def _ctx(request: Request, db: AsyncSession, user: User, **extra: Any) -> 
 
     base: dict[str, Any] = {
         "user": {"full_name": user.full_name, "login": user.login, "role": user.role,
-                 "initials": _initials(user.full_name)},
+                 "initials": _initials(user.full_name),
+                 "totp_enabled": bool(user.totp_enabled)},
         "role_label": ROLE_LABELS.get(user.role, user.role),
         "today": datetime.now(settings.tz).strftime("%d.%m.%Y"),
         "theme": _theme_from_cookie(request),
