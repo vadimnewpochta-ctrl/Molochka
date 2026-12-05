@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Профиль{% endblock %}
+{% block heading %}Профиль{% endblock %}
+{% block subtitle %}Личные данные, пароль, уведомления и защита входа{% endblock %}
+
+{% block content %}
+<div class="split">
+    <div class="card">
+        <div class="card-head"><h3><i class="bi bi-person"></i>Учётная запись</h3></div>
+        <div class="card-body">
+            <table class="grid" style="width:100%">
+                <tbody>
+                <tr><td class="muted" style="width:120px">ФИО</td><td class="strong">{{ user.full_name }}</td></tr>
+                <tr><td class="muted">Логин</td><td class="mono">{{ user.login }}</td></tr>
+                <tr><td class="muted">Роль</td><td>{{ role_label }}</td></tr>
+                </tbody>
+            </table>
+            <div class="btn-row" style="margin-top:14px;flex-wrap:wrap">
+                <a class="btn btn-secondary btn-sm" href="/ui/profile/notifications">
+                    <i class="bi bi-envelope-at"></i>Мои уведомления</a>
+                <a class="btn btn-secondary btn-sm" href="/ui/profile/2fa">
+                    <i class="bi bi-shield-lock"></i>Двухфакторная защита</a>
+            </div>
+        </div>
+    </div>
+
+    <div>
+        <div class="card" id="password">
+            <div class="card-head"><h3><i class="bi bi-key"></i>Смена пароля</h3></div>
+            <div class="card-body">
+                <form method="post" action="/ui/profile/password">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <label class="field">
+                        <span class="field-label">Текущий пароль</span>
+                        <input class="input" type="password" name="old_password" required autocomplete="current-password">
+                    </label>
+                    <label class="field">
+                        <span class="field-label">Новый пароль</span>
+                        <input class="input" type="password" name="new_password" minlength="8" required autocomplete="new-password">
+                    </label>
+                    <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Сменить пароль</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+            <div class="card-head"><h3><i class="bi bi-bell"></i>Уведомления в браузере</h3></div>
+            <div class="card-body">
+                <p class="tiny muted">Разрешите уведомления — и события системы будут всплывать на этом устройстве,
+                    даже если вкладка свёрнута.</p>
+                <div class="btn-row" style="flex-wrap:wrap">
+                    <button class="btn btn-primary btn-sm" type="button" id="profileNotifEnable">
+                        <i class="bi bi-bell"></i>Включить уведомления</button>
+                    <button class="btn btn-secondary btn-sm" type="button" id="profileNotifTest">
+                        <i class="bi bi-send"></i>Проверить</button>
+                </div>
+                <div class="hint" id="profileNotifStatus" style="margin-top:8px"></div>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+            <div class="card-head"><h3><i class="bi bi-box-arrow-right"></i>Выход</h3></div>
+            <div class="card-body">
+                <form method="post" action="/ui/logout">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-secondary" type="submit">
+                        <i class="bi bi-box-arrow-right"></i>Выйти из системы
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var enable = document.getElementById("profileNotifEnable");
+    var test = document.getElementById("profileNotifTest");
+    var status = document.getElementById("profileNotifStatus");
+
+    function showState() {
+        if (!("Notification" in window)) { status.textContent = "Браузер не поддерживает уведомления."; return; }
+        if (Notification.permission === "granted") { status.textContent = "Уведомления включены на этом устройстве."; }
+        else if (Notification.permission === "denied") { status.textContent = "Уведомления запрещены в настройках браузера."; }
+        else { status.textContent = "Нажмите «Включить уведомления» и разрешите показ."; }
+    }
+
+    function notify(title, body) {
+        if (!("Notification" in window) || Notification.permission !== "granted") { return false; }
+        if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+            navigator.serviceWorker.ready.then(function (registration) {
+                registration.showNotification(title, { body: body, icon: "/static/icons/icon-192.png" });
+            }).catch(function () { try { new Notification(title, { body: body }); } catch (e) {} });
+        } else {
+            try { new Notification(title, { body: body }); } catch (e) {}
+        }
+        return true;
+    }
+
+    if (enable) {
+        enable.addEventListener("click", function () {
+            if (!("Notification" in window)) { return; }
+            Notification.requestPermission().then(function () { showState(); });
+        });
+    }
+    if (test) {
+        test.addEventListener("click", function () {
+            if (Notification.permission !== "granted") {
+                status.textContent = "Сначала включите уведомления.";
+                return;
+            }
+            notify("Проверка уведомлений", "Если вы это видите — уведомления работают.");
+        });
+    }
+    showState();
+})();
+</script>
+{% endblock %}

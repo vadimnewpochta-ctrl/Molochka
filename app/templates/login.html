@@ -19,6 +19,7 @@
     <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
     <link href="/static/vendor/bootstrap-icons.min.css" rel="stylesheet">
     <link href="/static/css/app.css" rel="stylesheet">
+    <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
     <link href="/static/css/theme.css" rel="stylesheet">
     <link rel="manifest" href="/static/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
@@ -115,10 +116,38 @@
             </div>
             {% endif %}
 
+            {% if need_totp %}
+            <div class="alert alert-info" style="margin-bottom:14px">
+                <i class="bi bi-shield-lock"></i>
+                <div>Введите шестизначный код из приложения-аутентификатора
+                    (Google Authenticator, Aegis, 1Password и т.п.).</div>
+            </div>
+            <form method="post" action="/ui/login/2fa">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div style="margin-bottom:16px">
+                    <label for="totpInput">Код подтверждения</label>
+                    <input class="form-control mono" name="totp_code" id="totpInput" inputmode="numeric"
+                           maxlength="6" placeholder="000000" autocomplete="one-time-code" required autofocus
+                           style="font-size:22px;letter-spacing:6px;text-align:center">
+                </div>
+                <label style="display:flex;gap:8px;align-items:center;margin-bottom:14px;font-size:14px;cursor:pointer">
+                    <input type="checkbox" name="remember" value="on" style="width:16px;height:16px">
+                    <span>Запомнить меня на 30 дней</span>
+                </label>
+                <button class="btn btn-primary btn-block" type="submit">
+                    <i class="bi bi-shield-check"></i>Подтвердить вход
+                </button>
+                <div style="text-align:center;margin-top:12px">
+                    <a class="tiny muted" href="/ui/login">Вернуться к вводу пароля</a>
+                </div>
+            </form>
+            {% else %}
             <form method="post" action="/ui/login">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <div style="margin-bottom:12px">
                     <label for="loginInput">Логин</label>
-                    <input class="form-control" name="username" id="loginInput" value="{{ last_login or '' }}" required autofocus autocomplete="username">
+                    <input class="form-control" name="username" id="loginInput" value="{{ last_login or '' }}"
+                           required autofocus autocomplete="username">
                 </div>
                 <div style="margin-bottom:16px">
                     <label for="passInput">Пароль</label>
@@ -130,12 +159,6 @@
                             <i class="bi bi-eye" id="togglePassIcon"></i>
                         </button>
                     </div>
-                </div>
-                <div style="margin-bottom:16px">
-                    <label for="totpInput">Код 2FA <span class="muted" style="font-weight:400">(если включена)</span></label>
-                    <input class="form-control mono" name="totp_code" id="totpInput" inputmode="numeric" maxlength="6"
-                           placeholder="000000" autocomplete="one-time-code"
-                           {% if need_totp %}required autofocus{% endif %}>
                 </div>
                 <label style="display:flex;gap:8px;align-items:center;margin-bottom:14px;font-size:14px;cursor:pointer">
                     <input type="checkbox" name="remember" value="on" style="width:16px;height:16px">
@@ -149,6 +172,7 @@
                     <i class="bi bi-box-arrow-in-right"></i>Войти
                 </button>
             </form>
+            {% endif %}
 
             <p class="tiny muted" style="margin-top:18px;text-align:center">
                 <i class="bi bi-shield-lock"></i> Соединение защищено, действия фиксируются в журнале аудита

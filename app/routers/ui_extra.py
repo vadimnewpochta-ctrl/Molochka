@@ -614,3 +614,18 @@ async def ui_request_reject(request: Request, request_id: int, db: AsyncSession 
     except Exception:  # noqa: BLE001
         pass
     return _back("/ui/requests", ok="Заявка отклонена")
+
+
+# ---------- Профиль пользователя ----------
+@extra_router.get("/profile", response_class=HTMLResponse, name="ui_profile")
+async def ui_profile(request: Request, db: AsyncSession = Depends(get_db), user: OptionalUser = None):
+    """Личный кабинет: данные, пароль, уведомления, 2FA, выход."""
+    if user is None:
+        return _login_redirect()
+    from app.models import UserNotification
+    from app.services.notify import is_configured
+
+    notification = await db.scalar(select(UserNotification).where(UserNotification.user_id == user.id))
+    ctx = await _ctx(request, db, user, active_page="profile", notification=notification,
+                     channels=is_configured())
+    return _page(request, "profile.html", ctx)

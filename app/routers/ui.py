@@ -254,6 +254,31 @@ def _set_session(response: Response, token: str, minutes: int | None = None) -> 
                         httponly=False, samesite="lax", max_age=max_age)
 
 
+async def _issue_session(request: Request, db: AsyncSession, user: "User", remember: bool) -> RedirectResponse:
+    """Создаёт запись сессии и выдаёт cookie; используется входом и шагом 2FA."""
+    import secrets as _secrets
+    from datetime import timedelta as _td, timezone as _tz
+
+    from app.models import LoginEvent, UserSession
+
+    session_minutes = 60 * 24 * 30 if remember else settings.access_token_expire_minutes
+    token = create_access_token(user.id, user.role, expires_minutes=session_minutes)
+    payload = decode_token(token) or {}
+    jti = payload.get("jti") or _secrets.token_hex(8)
+    db.add(LoginEvent(login=user.login, user_id=user.id, success=True,
+                      ip_address=_client_ip(request),
+                      user_agent=(request.headers.get("user-agent") or "")[:255]))
+    db.add(UserSession(
+        jti=jti, user_id=user.id, ip_address=_client_ip(request),
+        user_agent=(request.headers.get("user-agent") or "")[:255],
+        expires_at=datetime.now(_tz.utc) + _td(minutes=session_minutes),
+    ))
+    await db.flush()
+    response = RedirectResponse("/ui", status_code=303)
+    _set_session(response, token, session_minutes)
+    return response
+
+
 def _clear_session(response: Response) -> None:
     response.delete_cookie(SESSION_COOKIE)
     response.delete_cookie(CSRF_COOKIE)
@@ -304,40 +329,28 @@ async def ui_login(
                      {"error": "Неверный логин или пароль", "last_login": username,
                       "theme": _theme_from_cookie(request)}, status_code=401)
 
-    # Второй фактор: если включён, требуем код из приложения-аутентификатора
+    # Второй фактор: пароль верный, показываем отдельный шаг с кодом
     if user.totp_enabled:
         from app.services.totp import verify as verify_totp
 
+        if not totp_code.strip():
+            pending = create_access_token(user.id, user.role, expires_minutes=5)
+            response = _page(request, "login.html",
+                             {"last_login": username, "need_totp": True,
+                              "theme": _theme_from_cookie(request)})
+            response.set_cookie("milk_2fa_pending", pending, max_age=300,
+                                httponly=True, samesite="lax")
+            return response
         if not verify_totp(user.totp_secret, totp_code):
             register_login_failure(ip)
             return _page(request, "login.html",
-                         {"error": "Требуется код двухфакторной аутентификации",
+                         {"error": "Неверный код. Проверьте время на телефоне",
                           "last_login": username, "need_totp": True,
                           "theme": _theme_from_cookie(request)}, status_code=401)
 
     register_login_success(ip)
-    import secrets as _secrets
-    from datetime import timedelta as _td, timezone as _tz
-
-    from app.models import LoginEvent, UserSession
-
     remember_me = remember.strip().lower() in ("on", "1", "true", "yes")
-    session_minutes = 60 * 24 * 30 if remember_me else settings.access_token_expire_minutes
-    token = create_access_token(user.id, user.role, expires_minutes=session_minutes)
-    payload = decode_token(token) or {}
-    jti = payload.get("jti") or _secrets.token_hex(8)
-    db.add(LoginEvent(login=user.login, user_id=user.id, success=True, ip_address=ip,
-                      user_agent=(request.headers.get("user-agent") or "")[:255]))
-    db.add(UserSession(
-        jti=jti, user_id=user.id, ip_address=ip,
-        user_agent=(request.headers.get("user-agent") or "")[:255],
-        expires_at=datetime.now(_tz.utc) + _td(minutes=session_minutes),
-    ))
-    await db.flush()
-
-    response = RedirectResponse("/ui", status_code=303)
-    _set_session(response, token, session_minutes)
-    return response
+    return await _issue_session(request, db, user, remember_me)
 
 
 @router.post("/logout", name="ui_logout")
@@ -1841,3 +1854,36 @@ async def ui_request_access_submit(
                   "csrf_token": request.cookies.get(CSRF_COOKIE, ""),
                   "sent": True,
                   "message": "Заявка отправлена. Администратор рассмотрит её и пришлёт данные для входа на указанную почту."})
+
+@router.post("/login/2fa", name="ui_login_2fa")
+async def ui_login_2fa(request: Request, db: AsyncSession = Depends(get_db),
+                       totp_code: str = Form(""), remember: str = Form("")):
+    """Второй шаг входа: проверка кода приложения-аутентификатора."""
+    from app.models import User
+    from app.services.totp import verify as verify_totp
+
+    token = request.cookies.get("milk_2fa_pending")
+    payload = decode_token(token) if token else None
+    if not payload:
+        return _login_redirect("Сессия входа истекла, введите пароль заново")
+    try:
+        user_id = int(payload.get("sub", "0"))
+    except (TypeError, ValueError):
+        return _login_redirect("Сессия входа истекла, введите пароль заново")
+
+    user = await db.get(User, user_id)
+    if user is None or not user.is_active or not user.totp_enabled:
+        return _login_redirect("Сессия входа истекла, введите пароль заново")
+
+    if not verify_totp(user.totp_secret, totp_code):
+        register_login_failure(_client_ip(request))
+        return _page(request, "login.html",
+                     {"error": "Неверный код. Проверьте время на телефоне",
+                      "last_login": user.login, "need_totp": True,
+                      "theme": _theme_from_cookie(request)}, status_code=401)
+
+    register_login_success(_client_ip(request))
+    remember_me = remember.strip().lower() in ("on", "1", "true", "yes")
+    response = await _issue_session(request, db, user, remember_me)
+    response.delete_cookie("milk_2fa_pending")
+    return response
