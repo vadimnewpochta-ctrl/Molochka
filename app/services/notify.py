@@ -388,3 +388,27 @@ async def shift_closed(summary: str, pdf: bytes | None = None) -> dict[str, bool
         pdf=pdf,
         pdf_name="shift_summary.pdf",
     )
+
+
+async def send_test_telegram(chat_id: str) -> tuple[bool, str]:
+    """Тестовое сообщение в личный чат; возвращает (успех, причина ошибки)."""
+    settings = _cfg()
+    token = settings.telegram_bot_token
+    if not token:
+        return False, "токен бота не задан на сервере"
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.post(
+                f"https://api.telegram.org/bot{token}/sendMessage",
+                json={"chat_id": chat_id, "parse_mode": "HTML",
+                      "text": "<b>Проверка уведомлений</b>\n"
+                              "Если вы видите это сообщение — личный Telegram подключён."},
+            )
+        if response.status_code == 200:
+            return True, ""
+        description = (response.json() or {}).get("description", "")
+        if "chat not found" in description:
+            return False, "боту запрещено писать первым: откройте @smorgon_milk_bot и нажмите Start"
+        return False, description or f"ошибка Telegram {response.status_code}"
+    except Exception as exc:  # noqa: BLE001
+        return False, str(exc)

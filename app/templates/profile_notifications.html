@@ -23,8 +23,10 @@
                     <input class="input" type="text" name="telegram_chat_id"
                            value="{{ row.telegram_chat_id if row and row.telegram_chat_id else '' }}"
                            placeholder="например, 123456789">
-                    <span class="hint">Узнать свой chat_id можно у бота @userinfobot. Уведомления приходят
-                        лично вам, не в общий чат.</span>
+                    <span class="hint">Откройте бота
+                        <a href="https://t.me/smorgon_milk_bot" target="_blank" rel="noopener">@smorgon_milk_bot</a>
+                        и нажмите «Start» — он пришлёт ваш chat_id. Без этого Telegram не разрешает боту
+                        писать первым. Уведомления приходят лично вам, не в общий чат.</span>
                 </label>
 
                 <label class="field">

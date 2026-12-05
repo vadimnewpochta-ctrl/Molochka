@@ -186,7 +186,17 @@ async def polling_loop() -> None:
                     message = update.get("message") or {}
                     chat = (message.get("chat") or {}).get("id")
                     text = message.get("text") or ""
-                    # Отвечаем только в настроенный чат
+                    # /start и /id — из любого чата: человеку нужен его chat_id
+                    if text.startswith("/start") or text.startswith("/id"):
+                        await _send(
+                            client, token, str(chat),
+                            f"Ваш chat_id: <code>{chat}</code>\n\n"
+                            "Скопируйте его и вставьте в разделе «Мои уведомления» → "
+                            "«Telegram chat_id». После сохранения нажмите «Отправить тестовое уведомление».\n\n"
+                            + HELP,
+                        )
+                        continue
+                    # Остальные команды — только в настроенных чатах
                     if str(chat) not in allowed or not text.startswith("/"):
                         continue
                     try:
