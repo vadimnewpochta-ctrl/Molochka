@@ -441,12 +441,31 @@ async def ui_profile_notifications_test(request: Request, db: AsyncSession = Dep
     from app.services import notify as notify_service
 
     row = await db.scalar(select(UserNotification).where(UserNotification.user_id == user.id))
-    if row is None or not row.email:
-        return _back("/ui/profile/notifications", err="Сначала укажите и сохраните почту")
-    ok = await notify_service.send_test_email(row.email)
-    if ok:
-        return _back("/ui/profile/notifications", ok="Тестовое письмо отправлено на " + row.email)
-    return _back("/ui/profile/notifications", err="Не удалось отправить письмо. Проверьте настройки SMTP на сервере")
+    if row is None or (not row.email and not row.telegram_chat_id):
+        return _back("/ui/profile/notifications",
+                     err="Сначала укажите и сохраните почту или Telegram chat_id")
+
+    delivered = []
+    failed = []
+    if row.email:
+        if await notify_service.send_test_email(row.email):
+            delivered.append("почта " + row.email)
+        else:
+            failed.append("почта")
+    if row.telegram_chat_id:
+        sent = await notify_service._telegram(
+            "<b>Проверка уведомлений</b>\nЕсли вы видите это сообщение — личный Telegram подключён.",
+            [row.telegram_chat_id],
+        )
+        if sent:
+            delivered.append("Telegram " + row.telegram_chat_id)
+        else:
+            failed.append("Telegram (проверьте chat_id)")
+
+    if delivered:
+        return _back("/ui/profile/notifications", ok="Тестовое уведомление отправлено: " + ", ".join(delivered))
+    return _back("/ui/profile/notifications",
+                 err="Не удалось отправить: " + ", ".join(failed) + ". Проверьте настройки на сервере")
 
 
 # ---------- Заявки на доступ (администратор) ----------

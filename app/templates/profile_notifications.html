@@ -56,8 +56,9 @@
             <form method="post" action="/ui/profile/notifications/test" style="margin-top:12px">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <button class="btn btn-secondary" type="submit"
-                        {% if not email %}disabled title="Сначала укажите почту"{% endif %}>
-                    <i class="bi bi-send"></i>Отправить тестовое письмо
+                        {% if not email and not (row and row.telegram_chat_id) %}disabled
+                        title="Укажите почту или Telegram chat_id"{% endif %}>
+                    <i class="bi bi-send"></i>Отправить тестовое уведомление
                 </button>
             </form>
         </div>
