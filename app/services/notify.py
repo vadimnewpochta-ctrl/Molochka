@@ -396,19 +396,34 @@ async def send_test_telegram(chat_id: str) -> tuple[bool, str]:
     token = settings.telegram_bot_token
     if not token:
         return False, "токен бота не задан на сервере"
+
+    cleaned = (chat_id or "").strip()
+    for prefix in ("https://t.me/", "http://t.me/", "t.me/", "@"):
+        if cleaned.startswith(prefix):
+            cleaned = cleaned[len(prefix):]
+    cleaned = cleaned.split("?")[0].strip()
+    if not cleaned.lstrip("-").isdigit():
+        return False, f"chat_id «{chat_id}» должен быть числом, например 7187433194"
+
     try:
         async with httpx.AsyncClient(timeout=20) as client:
             response = await client.post(
                 f"https://api.telegram.org/bot{token}/sendMessage",
-                json={"chat_id": chat_id, "parse_mode": "HTML",
+                json={"chat_id": cleaned, "parse_mode": "HTML",
                       "text": "<b>Проверка уведомлений</b>\n"
                               "Если вы видите это сообщение — личный Telegram подключён."},
             )
-        if response.status_code == 200:
+        try:
+            data = response.json()
+        except Exception:  # noqa: BLE001
+            data = {}
+        if response.status_code == 200 and data.get("ok"):
             return True, ""
-        description = (response.json() or {}).get("description", "")
-        if "chat not found" in description:
+        description = (data.get("description") or "").strip()
+        log.warning("Telegram test chat=%s: %s %s", cleaned, response.status_code, response.text[:200])
+        if "chat not found" in description.lower():
             return False, "боту запрещено писать первым: откройте @smorgon_milk_bot и нажмите Start"
-        return False, description or f"ошибка Telegram {response.status_code}"
+        return False, description or f"HTTP {response.status_code}"
     except Exception as exc:  # noqa: BLE001
-        return False, str(exc)
+        log.warning("Telegram test chat=%s: %s", cleaned, exc)
+        return False, f"{type(exc).__name__}: {exc}".strip()
