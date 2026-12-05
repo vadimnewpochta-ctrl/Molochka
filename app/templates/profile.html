@@ -78,11 +78,24 @@
     var test = document.getElementById("profileNotifTest");
     var status = document.getElementById("profileNotifStatus");
 
+    var OFF_KEY = "milk_push_off";
+    function isOff() {
+        try { return localStorage.getItem(OFF_KEY) === "1"; } catch (e) { return false; }
+    }
+    function setOff(value) {
+        try { localStorage.setItem(OFF_KEY, value ? "1" : "0"); } catch (e) {}
+    }
     function showState() {
         if (!("Notification" in window)) { status.textContent = "Браузер не поддерживает уведомления."; return; }
-        if (Notification.permission === "granted") { status.textContent = "Уведомления включены на этом устройстве."; }
-        else if (Notification.permission === "denied") { status.textContent = "Уведомления запрещены в настройках браузера."; }
-        else { status.textContent = "Нажмите «Включить уведомления» и разрешите показ."; }
+        if (Notification.permission === "denied") {
+            status.textContent = "Уведомления запрещены в настройках браузера.";
+            enable.textContent = "Разрешить в браузере";
+            return;
+        }
+        var on = Notification.permission === "granted" && !isOff();
+        enable.textContent = on ? "Выключить уведомления" : "Включить уведомления";
+        status.textContent = on ? "Уведомления включены на этом устройстве."
+                                : "Уведомления выключены. Включите, чтобы получать события.";
     }
 
     function notify(title, body) {
@@ -100,6 +113,13 @@
     if (enable) {
         enable.addEventListener("click", function () {
             if (!("Notification" in window)) { return; }
+            if (Notification.permission === "granted" && !isOff()) {
+                setOff(true);
+                showState();
+                return;
+            }
+            setOff(false);
+            if (Notification.permission === "granted") { showState(); return; }
             Notification.requestPermission().then(function () { showState(); });
         });
     }

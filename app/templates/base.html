@@ -108,8 +108,6 @@
             </div>
             <a class="btn btn-ghost btn-sm btn-block" href="/ui/profile/notifications"
                style="margin-bottom:6px"><i class="bi bi-envelope-at"></i>Мои уведомления</a>
-            <button class="btn btn-ghost btn-sm btn-block" type="button" id="pushEnable"
-                    style="margin-bottom:6px"><i class="bi bi-bell"></i>Уведомления в браузере</button>
             <form method="post" action="/ui/logout">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <button class="btn btn-secondary btn-sm btn-block" type="submit">
@@ -142,7 +140,7 @@
                 <div class="top-panel notif-panel" id="notifPanel" hidden>
                     <div class="top-panel-head">
                         <strong>Уведомления</strong>
-                        <button class="btn btn-ghost btn-sm" type="button" id="notifEnable">Включить</button>
+                        <button class="btn btn-ghost btn-sm" type="button" id="notifToggle">Включить</button>
                     </div>
                     <div id="notifList" class="notif-list">
                         <div class="tiny muted" style="padding:10px">Пока нет новых уведомлений</div>
@@ -466,49 +464,10 @@
         // Онбординг отключён по просьбе заказчика
     }
 
-    function setupPush() {
-        var button = document.getElementById('pushEnable');
-        if (!('Notification' in window)) { if (button) { button.style.display = 'none'; } return; }
-        var since = null;
 
-        function refreshLabel() {
-            if (!button) { return; }
-            if (Notification.permission === 'granted') {
-                button.innerHTML = '<i class="bi bi-bell-fill"></i>Уведомления включены';
-            }
-        }
-
-        function poll() {
-            if (Notification.permission !== 'granted') { return; }
-            fetch('/api/notifications/poll?since=' + (since === null ? 0 : since), { credentials: 'same-origin' })
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                    if (since === null) { since = data.last; return; }
-                    (data.items || []).forEach(function (item) {
-                        try {
-                            new Notification(item.subject, { body: (item.body || '').slice(0, 180), tag: 'milk-' + item.id });
-                        } catch (e) {}
-                        since = Math.max(since, item.id);
-                    });
-                })
-                .catch(function () {});
-        }
-
-        if (button) {
-            button.addEventListener('click', function () {
-                if (Notification.permission === 'granted') { poll(); return; }
-                Notification.requestPermission().then(function (permission) {
-                    if (permission === 'granted') { refreshLabel(); since = null; poll(); }
-                });
-            });
-        }
-        refreshLabel();
-        if (Notification.permission === 'granted') { poll(); setInterval(poll, 60000); }
-    }
 
     document.addEventListener('DOMContentLoaded', function () {
         setupHelpAndOnboarding();
-        setupPush();
     });
 })();
 </script>
@@ -545,7 +504,7 @@
         var button = document.getElementById("notifBtn");
         var badge = document.getElementById("notifBadge");
         var list = document.getElementById("notifList");
-        var enable = document.getElementById("notifEnable");
+        var enable = document.getElementById("notifToggle") || document.getElementById("notifEnable");
         if (!button || !list) { return; }
 
         var KEY = "milk_feed_last";
@@ -553,6 +512,7 @@
         var firstRun = !localStorage.getItem(KEY);
 
         function notify(title, body) {
+            if (!enabled) { return; }
             if (!("Notification" in window) || Notification.permission !== "granted") { return; }
             if (navigator.serviceWorker && navigator.serviceWorker.ready) {
                 navigator.serviceWorker.ready.then(function (registration) {
@@ -597,24 +557,55 @@
             badge.textContent = "0";
         });
 
+        var OFF_KEY = "milk_push_off";
+        var timer = null;
+        var enabled = false;
+
+        function setState(on) {
+            enabled = on;
+            try { localStorage.setItem(OFF_KEY, on ? "0" : "1"); } catch (e) {}
+            if (enable) {
+                enable.textContent = on ? "Выключить" : "Включить";
+                enable.classList.toggle("danger", on);
+            }
+            if (on) {
+                if (!timer) { timer = setInterval(poll, 60000); }
+            } else if (timer) {
+                clearInterval(timer);
+                timer = null;
+                if (badge) { badge.hidden = true; badge.textContent = "0"; }
+            }
+        }
+
         if (enable) {
             enable.addEventListener("click", function () {
                 if (!("Notification" in window)) { return; }
+                if (enabled) {
+                    setState(false);
+                    return;
+                }
+                if (Notification.permission === "granted") {
+                    setState(true);
+                    notify("Уведомления включены", "Вы будете получать события системы на этом устройстве.");
+                    poll();
+                    return;
+                }
                 Notification.requestPermission().then(function (permission) {
                     if (permission === "granted") {
-                        enable.textContent = "Включено";
+                        setState(true);
                         notify("Уведомления включены", "Вы будете получать события системы на этом устройстве.");
                         poll();
                     }
                 });
             });
-            if ("Notification" in window && Notification.permission === "granted") {
-                enable.textContent = "Включено";
-            }
         }
 
+        var off = false;
+        try { off = localStorage.getItem(OFF_KEY) === "1"; } catch (e) {}
+        var granted = "Notification" in window && Notification.permission === "granted";
+        setState(granted && !off);
+
         poll();
-        setInterval(poll, 60000);
     }
 
     document.addEventListener("DOMContentLoaded", function () {
