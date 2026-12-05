@@ -92,7 +92,6 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "batches:read",
         "batches:write",
         "acceptances:read",
-        "acceptances:write",
         "discrepancies:read",
         "discrepancies:write",
         "receipts:read",
@@ -114,6 +113,7 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "batches:grade",
         "acceptances:read",
         "acceptances:write",
+        "acceptances:confirm",
         "receipts:read",
         "discrepancies:read",
         "discrepancies:write",
@@ -149,7 +149,7 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
 }
 
 ALL_PERMISSIONS: list[str] = sorted({p for perms in ROLE_PERMISSIONS.values() for p in perms if p != "*"} | {
-    "users:read", "users:write", "audit:read", "integrations:write", "production:write", "batches:lab", "batches:grade", "norms:write",
+    "users:read", "users:write", "audit:read", "integrations:write", "production:write", "batches:lab", "acceptances:confirm", "batches:grade", "norms:write",
 })
 
 PERMISSION_LABELS: dict[str, str] = {
@@ -161,6 +161,7 @@ PERMISSION_LABELS: dict[str, str] = {
     "batches:grade": "Партии — ручная корректировка сорта",
     "acceptances:read": "Акты приёмки — просмотр",
     "acceptances:write": "Акты приёмки — оформление и расчёт",
+    "acceptances:confirm": "Акты приёмки — подтверждение",
     "receipts:read": "Квитанции — формирование",
     "discrepancies:read": "Акты расхождений — просмотр",
     "discrepancies:write": "Акты расхождений — оформление",

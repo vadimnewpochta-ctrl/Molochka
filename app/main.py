@@ -255,7 +255,7 @@ def ui_required_permission(method: str, path: str) -> str | None:
     if path.startswith("/ui/economics/discrepancies"):
         return "discrepancies:write" if method == "POST" else "discrepancies:read"
     if path.startswith("/ui/economics/acceptances/"):
-        return "acceptances:write"
+        return "acceptances:confirm" if path.rstrip("/").endswith("/confirm") else "acceptances:write"
     if path.startswith("/ui/economics/settlements"):
         return "settlements:write"
     if path.startswith("/ui/economics"):
