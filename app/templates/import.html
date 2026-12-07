@@ -13,22 +13,46 @@
                 <label>Файл .xlsx</label>
                 <input class="form-control" type="file" name="file" accept=".xlsx" required>
                 <div class="hint" style="margin-top:8px">
-                    Первая строка — заголовки. Обязательна колонка <b>Наименование</b>.
-                    Опционально: Район, УНП, Договор, Цена.
+                    Первая строка (или одна из первых десяти) — заголовки.
+                    Обязательна колонка <b>Наименование</b> или <b>Поставщик</b>.
                 </div>
-                <button class="btn btn-primary" type="submit" style="margin-top:14px">
-                    <i class="bi bi-upload"></i>Импортировать
-                </button>
+                <div class="btn-row" style="margin-top:14px;flex-wrap:wrap">
+                    <button class="btn btn-primary" type="submit">
+                        <i class="bi bi-upload"></i>Импортировать
+                    </button>
+                    <a class="btn btn-secondary" href="/ui/import/template">
+                        <i class="bi bi-download"></i>Скачать шаблон Excel
+                    </a>
+                </div>
             </form>
+            <div class="hint" style="margin-top:10px">
+                <i class="bi bi-info-circle"></i>
+                Импорт попадает в раздел <b>«Поставщики»</b> — создаются или обновляются карточки.
+                Партии молока этим файлом не загружаются.
+            </div>
         </div>
     </div>
 
     <div class="card">
-        <div class="card-head"><h3><i class="bi bi-info-circle"></i>Правила импорта</h3></div>
-        <div class="card-body tiny muted">
-            <p style="margin:0 0 8px">Совпадение по наименованию: существующий поставщик обновляется, новый — создаётся.</p>
-            <p style="margin:0 0 8px">Цена указывается в BYN за кг, разделитель — точка или запятая.</p>
-            <p style="margin:0">Данные проверяются: строки без наименования пропускаются, в отчёте будет количество добавленных, обновлённых и пропущенных.</p>
+        <div class="card-head"><h3><i class="bi bi-list-check"></i>Какие колонки понимает импорт</h3></div>
+        <div class="card-body">
+            <table class="grid" style="width:100%">
+                <thead><tr><th>Колонка</th><th>Другие названия</th><th>Обязательно</th></tr></thead>
+                <tbody>
+                <tr><td>Наименование</td><td class="tiny muted">Поставщик, Организация, Название, Предприятие</td><td>да</td></tr>
+                <tr><td>УНП</td><td class="tiny muted">ИНН, Учётный номер</td><td>нет</td></tr>
+                <tr><td>Договор</td><td class="tiny muted">Номер договора</td><td>нет</td></tr>
+                <tr><td>Район</td><td class="tiny muted">Регион, Область</td><td>нет</td></tr>
+                <tr><td>Цена, BYN/кг</td><td class="tiny muted">Цена, Стоимость</td><td>нет</td></tr>
+                <tr><td>Жир, %</td><td class="tiny muted">Жирность, Базисная жирность</td><td>нет</td></tr>
+                <tr><td>Белок, %</td><td class="tiny muted">Базисный белок</td><td>нет</td></tr>
+                <tr><td>Тип</td><td class="tiny muted">farm / private / other</td><td>нет</td></tr>
+                </tbody>
+            </table>
+            <p class="tiny muted" style="margin:10px 0 0">
+                Цена — точка или запятая. Существующий поставщик ищется по наименованию и обновляется,
+                новый — создаётся.
+            </p>
         </div>
     </div>
 </div>

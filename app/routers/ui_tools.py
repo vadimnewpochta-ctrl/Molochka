@@ -345,43 +345,162 @@ async def ui_import_suppliers(request: Request, db: AsyncSession = Depends(get_d
     if not rows:
         return _back("/ui/import", err="Файл пустой")
 
-    header = [str(cell).strip().lower() if cell is not None else "" for cell in rows[0]]
-    index = {name: i for i, name in enumerate(header)}
-    created, updated, skipped = 0, 0, 0
-    for row in rows[1:]:
-        def value(*names):
-            for name in names:
-                pos = index.get(name)
-                if pos is not None and pos < len(row) and row[pos] not in (None, ""):
-                    return str(row[pos]).strip()
-            return None
+    def normalize(value: Any) -> str:
+        text = str(value or "").strip().lower().replace("ё", "е")
+        for char in ("\n", "\t", ".", ",", "(", ")", "/", "\\", "-", "_", "№", "\"", "'"):
+            text = text.replace(char, " ")
+        return " ".join(text.split())
 
-        name = value("наименование", "поставщик", "name")
+    aliases = {
+        "name": ("наименование", "наименование организации", "поставщик", "поставщик сырья",
+                 "организация", "название", "предприятие", "хозяйство", "сельхозорганизация",
+                 "name", "supplier"),
+        "unp": ("унп", "unp", "инн", "учетный номер", "учетный номер плательщика", "номер плательщика"),
+        "contract": ("договор", "номер договора", "договор номер", "contract", "contract number"),
+        "contract_date": ("дата договора", "дата", "contract date"),
+        "region": ("район", "регион", "область", "region"),
+        "price": ("цена", "цена за кг", "цена byn кг", "цена руб кг", "стоимость", "price"),
+        "type": ("тип", "вид", "тип поставщика", "type", "supplier type"),
+        "fat": ("жир", "жирность", "базисная жирность", "fat"),
+        "protein": ("белок", "базисный белок", "protein"),
+    }
+
+    def detect(header_cells: list[Any]) -> dict[str, int]:
+        found: dict[str, int] = {}
+        for position, cell in enumerate(header_cells):
+            title = normalize(cell)
+            if not title:
+                continue
+            for key, names in aliases.items():
+                if key not in found and title in names:
+                    found[key] = position
+        return found
+
+    # Заголовки могут быть не в первой строке (над таблицей бывает название отчёта)
+    header_row, index = -1, {}
+    for probe in range(min(10, len(rows))):
+        candidate = detect(list(rows[probe]))
+        if "name" in candidate:
+            header_row, index = probe, candidate
+            break
+
+    if header_row < 0:
+        first = [str(cell) for cell in rows[0] if cell not in (None, "")][:8]
+        return _back(
+            "/ui/import",
+            err=("Не найдена колонка с наименованием поставщика. "
+                 "В первой строке: " + (", ".join(first) if first else "пусто") +
+                 ". Нужен заголовок «Наименование» или «Поставщик» — скачайте шаблон."),
+        )
+
+    def value(*keys: str) -> Optional[str]:
+        for key in keys:
+            position = index.get(key)
+            if position is not None and position < len(rows[header_row]) and position < len(current_row):
+                raw = current_row[position]
+                if raw not in (None, ""):
+                    return str(raw).strip()
+        return None
+
+    created, updated, skipped = 0, 0, 0
+    skipped_reasons: list[str] = []
+    for offset, current_row in enumerate(rows[header_row + 1:], start=header_row + 2):
+        if not any(cell not in (None, "") for cell in current_row):
+            continue
+        name = value("name")
         if not name:
             skipped += 1
+            if len(skipped_reasons) < 5:
+                skipped_reasons.append(f"строка {offset}: нет наименования")
             continue
+        region = value("region") or "Сморгонский"
+        unp = value("unp")
+        contract = value("contract")
+        price = value("price")
+        supplier_type = (value("type") or "").lower()
+        if supplier_type not in ("farm", "private", "other"):
+            supplier_type = "farm"
+        price_value = None
+        if price:
+            try:
+                price_value = Decimal(str(price).replace(",", ".").replace(" ", ""))
+            except Exception:  # noqa: BLE001
+                price_value = None
+        fat = value("fat")
+        protein = value("protein")
+        try:
+            base_fat = Decimal(str(fat).replace(",", ".")) if fat else None
+            base_protein = Decimal(str(protein).replace(",", ".")) if protein else None
+        except Exception:  # noqa: BLE001
+            base_fat = base_protein = None
+
         existing = await db.scalar(select(Supplier).where(Supplier.name == name))
-        region = value("район", "region") or "Сморгонский"
-        unp = value("унп", "unp")
-        contract = value("договор", "contract")
-        price = value("цена", "price", "цена, byn/кг")
         if existing is None:
-            db.add(Supplier(name=name, region=region, unp=unp, contract_number=contract,
-                            base_price_per_kg=Decimal(price.replace(",", ".")) if price else Decimal("0.95")))
+            supplier = Supplier(name=name[:255], region=region[:64], unp=unp, contract_number=contract,
+                                supplier_type=supplier_type,
+                                base_price_per_kg=price_value if price_value is not None else Decimal("0.95"))
+            if base_fat is not None:
+                supplier.base_fat_percent = base_fat
+            if base_protein is not None:
+                supplier.base_protein_percent = base_protein
+            db.add(supplier)
             created += 1
         else:
-            if region:
-                existing.region = region
+            existing.region = region or existing.region
             if unp:
                 existing.unp = unp
-            if price:
-                try:
-                    existing.base_price_per_kg = Decimal(price.replace(",", "."))
-                except Exception:  # noqa: BLE001
-                    pass
+            if contract:
+                existing.contract_number = contract
+            if price_value is not None:
+                existing.base_price_per_kg = price_value
+            if base_fat is not None:
+                existing.base_fat_percent = base_fat
+            if base_protein is not None:
+                existing.base_protein_percent = base_protein
             updated += 1
     await db.flush()
-    return _back("/ui/import", ok=f"Импорт завершён: добавлено {created}, обновлено {updated}, пропущено {skipped}")
+
+    if created + updated == 0:
+        reason = "; ".join(skipped_reasons) or "в файле нет строк с данными"
+        return _back("/ui/import", err=f"Не импортировано ни одной строки ({skipped} пропущено): {reason}")
+
+    report = f"Импорт завершён: добавлено {created}, обновлено {updated}, пропущено {skipped}"
+    if skipped_reasons:
+        report += ". " + "; ".join(skipped_reasons[:3])
+    return _back("/ui/import", ok=report)
+
+
+@tools_router.get("/ui/import/template", name="ui_import_template")
+async def ui_import_template(user: OptionalUser = None):
+    """Скачать шаблон Excel для импорта поставщиков."""
+    if user is None:
+        return _login_redirect()
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Поставщики"
+    columns = ["Наименование", "УНП", "Договор", "Дата договора", "Район",
+               "Тип (farm/private/other)", "Цена, BYN/кг", "Жир, %", "Белок, %"]
+    sheet.append(columns)
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+        cell.fill = PatternFill("solid", fgColor="E7F0EC")
+    sheet.append(["КФХ «Пример»", "190000000", "Д-12/2026", "01.01.2026", "Сморгонский",
+                  "farm", "0,95", "3,5", "3,0"])
+    sheet.append(["ОАО «Пример-2»", "190000001", "Д-13/2026", "01.02.2026", "Сморгонский",
+                  "farm", "1,05", "3,6", "3,1"])
+    widths = [28, 14, 16, 16, 18, 24, 14, 10, 10]
+    for i, width in enumerate(widths, start=1):
+        sheet.column_dimensions[chr(64 + i)].width = width
+    stream = BytesIO()
+    workbook.save(stream)
+    return Response(
+        content=stream.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="import_suppliers_template.xlsx"'},
+    )
 
 
 # ---------------- Массовые действия с партиями ----------------
