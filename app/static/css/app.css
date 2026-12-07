@@ -760,3 +760,26 @@ code { color: var(--accent-ink); background: var(--accent-bg); padding: 1px 5px;
     .chart-bars > div { flex: 1 0 22px; min-width: 22px; }
     .chart-bars .tiny { font-size: 9px !important; }
 }
+
+/* --- QR-код двухфакторной аутентификации --- */
+.qr-box {
+    width: 216px;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 8px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.qr-box svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+@media (max-width: 640px) {
+    .qr-box { width: 200px; }
+}

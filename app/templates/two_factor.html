@@ -50,7 +50,7 @@
             <div class="card-head"><h3><i class="bi bi-qr-code"></i>QR-код</h3></div>
             <div class="card-body" style="text-align:center">
                 {% if qr_svg %}
-                <div style="width:200px;height:200px;margin:0 auto;background:#fff;padding:8px;border-radius:12px;border:1px solid var(--line)">{{ qr_svg|safe }}</div>
+                <div class="qr-box">{{ qr_svg|safe }}</div>
                 {% else %}
                 <div class="empty"><i class="bi bi-qr-code"></i><p>QR-код недоступен</p></div>
                 {% endif %}

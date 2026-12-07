@@ -22,9 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 EXCLUDE_DIRS = {
     ".venv", ".git", "pgdata", "backups", "logs", "dist", "__pycache__",
     ".pytest_cache", ".pip-tmp", ".tmp", ".test_db", "exports", "1c_base", ".tools", "dist",
+    ".build", ".verify", ".archive_tmp", "Переписка",
 }
-EXCLUDE_FILES = {".env", ".test_db"}
-EXCLUDE_SUFFIXES = {".pyc", ".dump", ".db", ".exe", ".zip", ".msi"}
+EXCLUDE_FILES = {".env", ".test_db", "ref_appendices.docx"}
+EXCLUDE_SUFFIXES = {".pyc", ".dump", ".db", ".exe", ".zip", ".msi", ".zstd"}
 
 
 def collect_files() -> list[Path]:
@@ -77,7 +78,8 @@ def main() -> int:
 
     def upload(path: Path) -> dict:
         content = base64.b64encode(path.read_bytes()).decode()
-        for attempt in range(3):
+        for attempt in range(4):
+            time.sleep(0.8)
             response = client.post(f"{api}/git/blobs",
                                    json={"content": content, "encoding": "base64"})
             if response.status_code == 201:
@@ -87,11 +89,11 @@ def main() -> int:
                     "type": "blob",
                     "sha": response.json()["sha"],
                 }
-            time.sleep(2 + attempt * 2)
+            time.sleep(3 + attempt * 3)
         raise RuntimeError(f"не удалось загрузить {path}: {response.status_code} {response.text[:120]}")
 
     entries = []
-    with ThreadPoolExecutor(max_workers=6) as pool:
+    with ThreadPoolExecutor(max_workers=1) as pool:
         for index, entry in enumerate(pool.map(upload, files), start=1):
             entries.append(entry)
             if index % 25 == 0:
