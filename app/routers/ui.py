@@ -1161,7 +1161,7 @@ async def ui_users(request: Request, db: AsyncSession = Depends(get_db), user: O
         is_admin = role_key == UserRole.admin.value
         current = set(ALL_PERMISSIONS) if is_admin else db_perms.get(role_key, set())
         role_rows.append({
-            "role": role_key,
+            "role": role_key.value,
             "label": label,
             "is_admin": is_admin,
             "permissions": sorted(current),
