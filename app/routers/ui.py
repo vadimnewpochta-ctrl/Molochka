@@ -1814,7 +1814,9 @@ async def ui_request_access_submit(
         return _page(request, "request_access.html",
                      {"theme": _theme_from_cookie(request),
                       "csrf_token": request.cookies.get(CSRF_COOKIE, ""),
-                      "error": "Слишком много заявок. Попробуйте через 5 минут."}, status_code=429)
+                      "error": "Слишком много заявок. Попробуйте через 5 минут.",
+                      "form": {"full_name": full_name, "position": position, "email": email,
+                               "phone": phone, "desired_role": desired_role, "note": note}}, status_code=429)
 
     full_name = full_name.strip()
     position = position.strip()
@@ -1824,7 +1826,9 @@ async def ui_request_access_submit(
         return _page(request, "request_access.html",
                      {"theme": _theme_from_cookie(request),
                       "csrf_token": request.cookies.get(CSRF_COOKIE, ""),
-                      "error": "Заполните ФИО, должность и корректную почту"}, status_code=400)
+                      "error": "Заполните ФИО, должность и корректную почту",
+                      "form": {"full_name": full_name, "position": position, "email": email,
+                               "phone": phone, "desired_role": desired_role, "note": note}}, status_code=400)
 
     allowed_roles = {role.value for role in UserRole if role.value != UserRole.admin.value}
     if desired_role not in allowed_roles:

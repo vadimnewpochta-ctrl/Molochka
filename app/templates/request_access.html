@@ -4,70 +4,228 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Заявка на доступ · Учёт поставок сырья</title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('milk_theme');
+                var match = document.cookie.match(/(?:^|; )milk_theme=([^;]+)/);
+                var theme = saved || (match ? decodeURIComponent(match[1]) : null);
+                if (theme === 'dark' || theme === 'hacker' || theme === 'light') {
+                    document.documentElement.setAttribute('data-theme', theme);
+                }
+            } catch (e) { /* игнорируем */ }
+        })();
+    </script>
     <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
     <link href="/static/vendor/bootstrap-icons.min.css" rel="stylesheet">
     <link href="/static/css/app.css" rel="stylesheet">
     <link href="/static/css/theme.css" rel="stylesheet">
+    <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+    <link rel="manifest" href="/static/manifest.webmanifest">
+    <style>
+        html, body { height: 100%; }
+        body { background: var(--bg); }
+        .auth { display: grid; grid-template-columns: 1.05fr .95fr; min-height: 100vh; }
+        .auth-visual {
+            position: relative; overflow: hidden;
+            background: #0d1b2a url('/static/img/milk-login.jpg') center/cover no-repeat;
+            display: flex; flex-direction: column; justify-content: space-between;
+            padding: 40px 44px; color: #fff;
+        }
+        .auth-visual::after {
+            content: ""; position: absolute; inset: 0;
+            background: linear-gradient(180deg, rgba(9,18,32,.62) 0%, rgba(9,18,32,.2) 42%, rgba(9,18,32,.82) 100%);
+        }
+        .auth-visual > * { position: relative; z-index: 1; }
+        .auth-brand { display: flex; align-items: center; gap: 12px; }
+        .auth-brand-mark {
+            width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+            background: rgba(255,255,255,.14); backdrop-filter: blur(6px);
+            border: 1px solid rgba(255,255,255,.25); font-size: 21px;
+        }
+        .auth-brand-name { font-family: Georgia, "Times New Roman", serif; font-size: 15px; font-weight: 700; }
+        .auth-brand-sub { font-size: 11.5px; opacity: .72; }
+        .auth-hero h2 { font-size: 30px; line-height: 1.18; font-weight: 700; letter-spacing: -.02em; margin: 0 0 10px; max-width: 22ch; }
+        .auth-hero p { font-size: 13px; opacity: .82; margin: 0; max-width: 40ch; }
+        .auth-steps { margin-top: 26px; display: grid; gap: 14px; max-width: 340px; }
+        .auth-step { display: flex; gap: 12px; align-items: flex-start; }
+        .auth-step-num {
+            flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%;
+            background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35);
+            display: grid; place-items: center; font-size: 12px; font-weight: 700;
+        }
+        .auth-step b { display: block; font-size: 13px; }
+        .auth-step span { font-size: 11.5px; opacity: .7; }
+
+        .auth-form-wrap {
+            display: grid; place-items: center; padding: 32px 24px;
+            background: var(--surface); border-left: 1px solid var(--line);
+        }
+        .auth-card { width: min(420px, 100%); }
+        .auth-back { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); text-decoration: none; margin-bottom: 18px; }
+        .auth-back:hover { color: var(--accent); }
+        .auth-title { font-family: Georgia, "Times New Roman", serif; font-size: 25px; font-weight: 600; margin: 0 0 6px; letter-spacing: -.01em; }
+        .auth-sub { font-size: 12.5px; color: var(--muted); margin: 0 0 20px; max-width: 38ch; line-height: 1.5; }
+        .req { color: #b42318; margin-left: 2px; }
+        .field { margin-bottom: 12px; }
+        .field-label { font-size: 12.5px; font-weight: 600; margin-bottom: 4px; display: block; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .auth-foot { font-size: 11.5px; color: var(--muted); margin-top: 12px; text-align: center; }
+        .success-icon {
+            width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+            background: var(--green-bg); color: var(--green); font-size: 30px; margin: 4px auto 14px;
+        }
+        .success-steps { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; }
+        .success-steps li { display: flex; gap: 10px; font-size: 13px; color: var(--muted); }
+        .success-steps i { color: var(--green); }
+        @media (max-width: 900px) {
+            .auth { grid-template-columns: 1fr; }
+            .auth-visual { display: none; }
+            .auth-form-wrap { border-left: 0; min-height: 100vh; align-items: start; padding-top: 28px; }
+        }
+        @media (max-width: 420px) {
+            .form-row { grid-template-columns: 1fr; }
+        }
+    </style>
 </head>
 <body>
-<main class="container" style="max-width:560px;padding-top:8vh">
-    <div class="card">
-        <div class="card-body">
-            <h1 style="font-family:Georgia,serif;font-size:26px;margin-bottom:6px">Заявка на доступ</h1>
-            <p class="tiny muted" style="margin-bottom:18px">Заполните данные — администратор создаст учётную
-                запись и пришлёт логин и пароль на вашу почту.</p>
+<div class="auth">
+    <aside class="auth-visual">
+        <div class="auth-brand">
+            <div class="auth-brand-mark"><i class="bi bi-droplet-half"></i></div>
+            <div>
+                <div class="auth-brand-name">Сморгонские молочные продукты</div>
+                <div class="auth-brand-sub">филиал ОАО «Лидский МКК»</div>
+            </div>
+        </div>
+
+        <div class="auth-hero">
+            <h2>Доступ к учёту приёмки молока</h2>
+            <p>Заполните заявку — администратор создаст учётную запись с нужной ролью
+               и пришлёт логин и пароль на вашу почту.</p>
+            <div class="auth-steps">
+                <div class="auth-step">
+                    <div class="auth-step-num">1</div>
+                    <div><b>Заявка</b><span>ФИО, должность, почта, желаемая роль</span></div>
+                </div>
+                <div class="auth-step">
+                    <div class="auth-step-num">2</div>
+                    <div><b>Проверка</b><span>Администратор подтверждает доступ</span></div>
+                </div>
+                <div class="auth-step">
+                    <div class="auth-step-num">3</div>
+                    <div><b>Вход</b><span>Логин и пароль приходят на почту</span></div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="auth-form-wrap">
+        <div class="auth-card">
+            <div class="theme-switch" style="float:right;margin-top:-4px">
+                <button type="button" data-theme-value="light" aria-label="Светлая тема" title="Светлая"><i class="bi bi-sun"></i></button>
+                <button type="button" data-theme-value="dark" aria-label="Тёмная тема" title="Тёмная"><i class="bi bi-moon-stars"></i></button>
+                <button type="button" data-theme-value="hacker" aria-label="Тема хакер" title="Хакер"><i class="bi bi-terminal"></i></button>
+            </div>
 
             {% if sent %}
-            <div class="alert alert-info" style="margin-bottom:14px">
-                <i class="bi bi-envelope-check"></i><div>{{ message }}</div>
-            </div>
-            <a class="btn btn-secondary btn-block" href="/ui/login">Вернуться к входу</a>
+            <div class="success-icon"><i class="bi bi-check2"></i></div>
+            <h1 class="auth-title" style="text-align:center">Заявка отправлена</h1>
+            <p class="auth-sub" style="text-align:center;margin-left:auto;margin-right:auto">{{ message }}</p>
+            <ul class="success-steps">
+                <li><i class="bi bi-1-circle"></i><span>Администратор увидит заявку в разделе «Заявки».</span></li>
+                <li><i class="bi bi-2-circle"></i><span>Он создаст учётную запись с подходящей ролью.</span></li>
+                <li><i class="bi bi-3-circle"></i><span>Логин и пароль придут на {{ email or 'указанную почту' }}.</span></li>
+            </ul>
+            <a class="btn btn-primary btn-block" href="/ui/login" style="margin-top:20px">
+                <i class="bi bi-box-arrow-in-right"></i>Перейти к входу
+            </a>
+            <div class="auth-foot">Если письма нет дольше рабочего дня — свяжитесь с администратором.</div>
             {% else %}
-            {% if error %}<div class="alert alert-danger" style="margin-bottom:14px">{{ error }}</div>{% endif %}
+            <a class="auth-back" href="/ui/login"><i class="bi bi-arrow-left"></i>Вернуться к входу</a>
+            <h1 class="auth-title">Заявка на доступ</h1>
+            <p class="auth-sub">Заполните данные — администратор создаст учётную запись
+                и пришлёт логин и пароль на указанную почту.</p>
+
+            {% if error %}
+            <div class="alert alert-err" style="margin-bottom:14px">
+                <i class="bi bi-exclamation-triangle"></i><div>{{ error }}</div>
+            </div>
+            {% endif %}
+
             <form method="post" action="/ui/request-access">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <label class="field">
-                    <span class="field-label">ФИО</span>
+                    <span class="field-label">ФИО <span class="req">*</span></span>
                     <input class="input" type="text" name="full_name" required minlength="3"
+                           value="{{ form.full_name if form else '' }}"
                            placeholder="Иванов Иван Иванович" autocomplete="name">
                 </label>
                 <label class="field">
-                    <span class="field-label">Должность</span>
+                    <span class="field-label">Должность <span class="req">*</span></span>
                     <input class="input" type="text" name="position" required minlength="2"
+                           value="{{ form.position if form else '' }}"
                            placeholder="Приёмщик сырья" autocomplete="organization-title">
                 </label>
                 <label class="field">
-                    <span class="field-label">Электронная почта</span>
+                    <span class="field-label">Электронная почта <span class="req">*</span></span>
                     <input class="input" type="email" name="email" required
+                           value="{{ form.email if form else '' }}"
                            placeholder="ivanov@company.by" autocomplete="email">
                     <span class="hint">На неё придут логин и пароль.</span>
                 </label>
-                <label class="field">
-                    <span class="field-label">Телефон (необязательно)</span>
-                    <input class="input" type="tel" name="phone" placeholder="+375 29 000-00-00">
-                </label>
-                <label class="field">
-                    <span class="field-label">Кем работаете в системе</span>
-                    <select class="input" name="desired_role">
-                        <option value="receiver">Приёмщик сырья</option>
-                        <option value="lab">Лаборант</option>
-                        <option value="economist">Экономист</option>
-                        <option value="accountant">Бухгалтер</option>
-                        <option value="manager">Руководитель (просмотр отчётов)</option>
-                    </select>
-                </label>
-                <label class="field">
-                    <span class="field-label">Комментарий (необязательно)</span>
-                    <textarea class="input" name="note" rows="2" placeholder="Смена, участок, кто направил"></textarea>
-                </label>
-                <div class="form-actions" style="margin-top:14px">
-                    <button class="btn btn-primary" type="submit"><i class="bi bi-send"></i>Отправить заявку</button>
-                    <a class="btn btn-ghost" href="/ui/login">Вход</a>
+                <div class="form-row">
+                    <label class="field">
+                        <span class="field-label">Телефон</span>
+                        <input class="input" type="tel" name="phone"
+                               value="{{ form.phone if form else '' }}"
+                               placeholder="+375 29 000-00-00" autocomplete="tel">
+                    </label>
+                    <label class="field">
+                        <span class="field-label">Роль в системе <span class="req">*</span></span>
+                        <select class="input" name="desired_role">
+                            <option value="receiver" {% if form and form.desired_role == 'receiver' %}selected{% endif %}>Приёмщик</option>
+                            <option value="lab" {% if form and form.desired_role == 'lab' %}selected{% endif %}>Лаборант</option>
+                            <option value="economist" {% if form and form.desired_role == 'economist' %}selected{% endif %}>Экономист</option>
+                            <option value="accountant" {% if form and form.desired_role == 'accountant' %}selected{% endif %}>Бухгалтер</option>
+                            <option value="manager" {% if form and form.desired_role == 'manager' %}selected{% endif %}>Руководитель</option>
+                        </select>
+                    </label>
                 </div>
+                <label class="field">
+                    <span class="field-label">Комментарий</span>
+                    <textarea class="input" name="note" rows="2"
+                              placeholder="Смена, участок, кто направил">{{ form.note if form else '' }}</textarea>
+                </label>
+                <button class="btn btn-primary btn-block" type="submit" style="margin-top:6px">
+                    <i class="bi bi-send"></i>Отправить заявку
+                </button>
             </form>
+            <div class="auth-foot">
+                <i class="bi bi-shield-lock"></i> Данные видит только администратор системы
+            </div>
             {% endif %}
         </div>
-    </div>
-</main>
+    </main>
+</div>
+<script>
+    (function () {
+        var root = document.documentElement;
+        var buttons = Array.prototype.slice.call(document.querySelectorAll('.theme-switch button[data-theme-value]'));
+        function mark(theme) {
+            buttons.forEach(function (b) { b.classList.toggle('active', b.dataset.themeValue === theme); });
+        }
+        function apply(theme) {
+            root.setAttribute('data-theme', theme);
+            mark(theme);
+            try { localStorage.setItem('milk_theme', theme); } catch (e) {}
+            document.cookie = 'milk_theme=' + theme + '; path=/; max-age=' + (60 * 60 * 24 * 365) + '; samesite=lax';
+        }
+        buttons.forEach(function (button) {
+            button.addEventListener('click', function () { apply(button.dataset.themeValue); });
+        });
+        mark(root.getAttribute('data-theme') || 'light');
+    })();
+</script>
 </body>
 </html>
