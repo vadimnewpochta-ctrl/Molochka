@@ -246,13 +246,15 @@ def _back(path: str, ok: str | None = None, err: str | None = None) -> RedirectR
     return RedirectResponse(path + ("?" + "&".join(params) if params else ""), status_code=303)
 
 
-def _set_session(response: Response, token: str, minutes: int | None = None) -> None:
+def _set_session(response: Response, token: str, minutes: int | None = None,
+                 persistent: bool = True) -> None:
     max_age = (minutes or settings.access_token_expire_minutes) * 60
-    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax", max_age=max_age)
-    response.set_cookie(CSRF_COOKIE, issue_csrf_token(), httponly=False, samesite="lax", max_age=max_age)
+    extra = {"max_age": max_age} if persistent else {}
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax", **extra)
+    response.set_cookie(CSRF_COOKIE, issue_csrf_token(), httponly=False, samesite="lax", **extra)
     # Момент входа — для индикатора «в сети» и таймера сеанса в шапке
     response.set_cookie(SESSION_SINCE_COOKIE, str(int(datetime.now(settings.tz).timestamp())),
-                        httponly=False, samesite="lax", max_age=max_age)
+                        httponly=False, samesite="lax", **extra)
 
 
 async def _issue_session(request: Request, db: AsyncSession, user: "User", remember: bool) -> RedirectResponse:
@@ -276,7 +278,7 @@ async def _issue_session(request: Request, db: AsyncSession, user: "User", remem
     ))
     await db.flush()
     response = RedirectResponse("/ui", status_code=303)
-    _set_session(response, token, session_minutes)
+    _set_session(response, token, session_minutes, persistent=remember)
     return response
 
 
