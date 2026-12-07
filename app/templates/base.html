@@ -640,5 +640,19 @@
 })();
 </script>
 
+<script>
+(function () {
+    function syncCsrf() {
+        var match = document.cookie.match(/(?:^|; )milk_csrf=([^;]+)/);
+        if (!match) { return; }
+        var token = decodeURIComponent(match[1]);
+        var inputs = document.querySelectorAll('input[name="csrf_token"]');
+        for (var i = 0; i < inputs.length; i++) { inputs[i].value = token; }
+    }
+    document.addEventListener('DOMContentLoaded', syncCsrf);
+    document.addEventListener('submit', syncCsrf, true);
+})();
+</script>
+
 </body>
 </html>

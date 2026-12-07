@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import secrets
 import uuid
 from contextlib import asynccontextmanager
@@ -207,8 +208,9 @@ class CSRFMiddleware:
             except Exception:  # noqa: BLE001 — некорректная форма
                 csrf_value = None
         elif not csrf_value and "multipart/form-data" in content_type:
-            # Для multipart ограничиваемся заголовком (формы приложения — urlencoded).
-            csrf_value = None
+            # Форма с файлом: токен — обычное текстовое поле внутри multipart.
+            match = re.search(rb'name="csrf_token"\r\n\r\n([A-Za-z0-9_\-]+)', body)
+            csrf_value = match.group(1).decode("ascii") if match else None
 
         csrf_cookie = None
         for part in cookie_header.split(";"):
@@ -217,6 +219,30 @@ class CSRFMiddleware:
                 csrf_cookie = value
                 break
         if not csrf_cookie or not csrf_value or not secrets.compare_digest(csrf_cookie, csrf_value):
+            if path.startswith("/ui") and "text/html" in headers.get("accept", ""):
+                from fastapi.responses import HTMLResponse
+
+                page = HTMLResponse(
+                    "<!doctype html><html lang='ru'><meta charset='utf-8'>"
+                    "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+                    "<title>Форма устарела</title>"
+                    "<style>body{font-family:system-ui,Segoe UI,sans-serif;background:#f6f7f8;"
+                    "display:grid;place-items:center;min-height:100vh;margin:0;color:#1f2937}"
+                    ".box{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:28px 26px;"
+                    "max-width:420px;text-align:center;box-shadow:0 12px 30px rgba(15,23,42,.08)}"
+                    "h1{font-size:19px;margin:0 0 8px}p{font-size:14px;color:#6b7280;margin:0 0 18px}"
+                    "a{display:inline-block;background:#0f5a46;color:#fff;text-decoration:none;"
+                    "padding:10px 16px;border-radius:10px;font-size:14px}</style>"
+                    "<div class='box'><h1>Форма устарела</h1>"
+                    "<p>Сессия обновилась. Обновите страницу и повторите действие — "
+                    "данные формы при этом не сохранятся.</p>"
+                    "<a href='/ui' onclick='history.back();return false'>Вернуться назад</a>"
+                    "<div style='margin-top:12px'><a href='/ui' style='background:none;color:#0f5a46;padding:0'>На главную</a></div>"
+                    "</div></html>",
+                    status_code=403,
+                )
+                await page(scope, receive, send)
+                return
             response = JSONResponse(status_code=403, content={"message": "Недействительный CSRF-токен"})
             await response(scope, receive, send)
             return
