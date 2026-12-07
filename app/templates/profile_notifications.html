@@ -74,13 +74,13 @@
                 почтовый ящик отправителя. Личные письма не зависят от общего адреса из настроек —
                 можно получать только нужные события.</p>
             <div style="margin-top:12px">
-                <div class="tiny muted">Общие каналы сервера</div>
+                <div class="tiny muted">Статус ваших каналов</div>
                 <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
-                    <span class="tag {{ 'st-success' if channels.telegram else 'st-returned' }}">
-                        <i class="bi bi-telegram"></i>Telegram {{ 'подключён' if channels.telegram else 'не настроен' }}
+                    <span class="tag {{ 'st-success' if telegram_ok else 'st-returned' }}">
+                        <i class="bi bi-telegram"></i>Telegram {{ 'подключён' if telegram_ok else 'не подключён' }}
                     </span>
-                    <span class="tag {{ 'st-success' if channels.email else 'st-returned' }}">
-                        <i class="bi bi-envelope"></i>Почта {{ 'подключена' if channels.email else 'не настроена' }}
+                    <span class="tag {{ 'st-success' if email_ok else 'st-returned' }}">
+                        <i class="bi bi-envelope"></i>Почта {{ 'подключена' if email_ok else 'не подключена' }}
                     </span>
                 </div>
             </div>

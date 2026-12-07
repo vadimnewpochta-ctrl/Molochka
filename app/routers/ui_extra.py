@@ -382,8 +382,11 @@ async def ui_profile_notifications(request: Request, db: AsyncSession = Depends(
     from app.services.notify import EVENTS, is_configured
 
     row = await db.scalar(select(UserNotification).where(UserNotification.user_id == user.id))
+    channels = is_configured()
+    email_ok = bool(row and row.email and channels["email"])
+    telegram_ok = bool(row and row.telegram_chat_id and channels["telegram"])
     ctx = await _ctx(request, db, user, active_page="profile_notifications", row=row,
-                     events=EVENTS, channels=is_configured(),
+                     events=EVENTS, channels=channels, email_ok=email_ok, telegram_ok=telegram_ok,
                      email=(row.email if row and row.email else ""))
     return _page(request, "profile_notifications.html", ctx)
 
