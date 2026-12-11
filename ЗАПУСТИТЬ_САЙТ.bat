@@ -82,6 +82,7 @@ if errorlevel 1 (
 echo.
 echo Добавляю демонстрационные данные, если база пустая ...
 "%VPY%" scripts\seed_demo.py
+"%VPY%" scripts\seed_extra.py
 
 echo.
 echo Сайт запускается: http://127.0.0.1:8000/ui
