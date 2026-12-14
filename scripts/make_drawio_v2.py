@@ -55,11 +55,12 @@ p = Page("Оргструктура")
 root = p.box("Директор филиала", 500, 40, 220, 50, HEAD)
 depts = [("Отдел приёмки сырья", 60), ("Лаборатория качества", 330),
          ("Планово-экономический отдел", 600), ("Бухгалтерия", 870)]
+dept_ids = []
 for label, x in depts:
     cid = p.box(label, x, 160, 200, 60)
+    dept_ids.append(cid)
     p.edge(root, cid)
 subs = [("Приёмщики, весовщики", 60), ("Лаборанты", 330), ("Экономисты", 600), ("Бухгалтеры", 870)]
-dept_ids = [c[0] for c in p.cells if c.startswith("<mxCell id=\"c")][1:]
 for i, (label, x) in enumerate(subs):
     cid = p.box(label, x, 300, 200, 50)
     p.edge(dept_ids[i], cid)
