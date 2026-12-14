@@ -73,6 +73,7 @@ def title_block(doc: Document, letter: str, title: str, subtitle: str | None = N
 
 def h(doc: Document, text: str, level: int = 1) -> None:
     p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.first_line_indent = Cm(0)
     p.paragraph_format.space_before = Pt(10)
     p.paragraph_format.space_after = Pt(6)
