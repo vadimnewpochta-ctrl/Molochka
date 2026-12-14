@@ -15,6 +15,16 @@ if not defined PY (
   where py >nul 2>nul && set "PY=py -3"
 )
 if not defined PY (
+  for %%P in (
+    "%ProgramFiles%\Python312\python.exe"
+    "%ProgramFiles%\Python313\python.exe"
+    "%ProgramFiles%\Python314\python.exe"
+    "%ProgramFiles%\Python311\python.exe"
+    "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
+    "%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
+  ) do if not defined PY if exist "%%~P" set "PY=%%~P"
+)
+if not defined PY (
   echo [ОШИБКА] Python не найден.
   echo Установите Python 3.11+ с https://www.python.org/downloads/windows/
   echo При установке отметьте "Add python.exe to PATH".
