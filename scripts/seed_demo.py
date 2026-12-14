@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Демонстрационные данные: поставщики, партии, лаборатория, акты, платежи, расхождения,
-смены, продукция, планы, интеграции, уведомления и все роли пользователей.
+"""Полное реалистичное наполнение сайта за 60 дней.
 
-Скрипт идемпотентен: если в базе уже есть поставщики, повторно ничего не добавляет.
+Идемпотентно: если поставщики уже есть — ничего не добавляет.
 Запускается автоматически при первом старте через ЗАПУСТИТЬ_САЙТ.bat.
 """
 from __future__ import annotations
 
 import asyncio
-import json
+import random
 import sys
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
@@ -18,20 +17,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy import func, select
 
+from app.config import settings
 from app.db import session_scope
 from app.models import (
-    Acceptance, DiscrepancyAct, IntegrationLog, IntakePlan, NotificationFeed, ProductBatch,
-    QualityIndicator, RawBatch, RawBatchProductBatch, Receipt, Settlement, Shift, Supplier, User,
+    Acceptance, AuditLog, BatchDraft, DiscrepancyAct, IntegrationLog, IntakePlan, LoginEvent,
+    NotificationFeed, PasswordReset, ProductBatch, QualityIndicator, RawBatch,
+    RawBatchProductBatch, Receipt, RegistrationRequest, Settlement, Shift, Supplier, User,
+    UserNotification, UserSession,
 )
-from app.models.enums import BatchStatus, DiscrepancyKind, UserRole
+from app.models.enums import BatchStatus, UserRole
 from app.security import hash_password
 
-DEMO_USERS = [
-    ("receiver", "Приёмщик Демо", UserRole.receiver, "Recv-vsGJiA9p"),
-    ("lab", "Лаборант Демо", UserRole.lab, "Lab-g6Tx9HeV"),
-    ("economist", "Экономист Демо", UserRole.economist, "Econ-S5ue2COc"),
-    ("accountant", "Бухгалтер Демо", UserRole.accountant, "Acc-ENkhUg3y"),
-    ("manager", "Руководитель Демо", UserRole.manager, "Mgr-GHYGYA5B"),
+RND = random.Random(20261214)
+
+USERS = [
+    ("admin", "Кравцов Игорь Петрович", UserRole.admin, "Milk-DTmVxRYA"),
+    ("receiver", "Жукова Елена Викторовна", UserRole.receiver, "Recv-vsGJiA9p"),
+    ("lab", "Сидорович Ольга Николаевна", UserRole.lab, "Lab-g6Tx9HeV"),
+    ("economist", "Мельник Андрей Игоревич", UserRole.economist, "Econ-S5ue2COc"),
+    ("accountant", "Лис Марина Александровна", UserRole.accountant, "Acc-ENkhUg3y"),
+    ("manager", "Гончаров Виктор Павлович", UserRole.manager, "Mgr-GHYGYA5B"),
 ]
 
 SUPPLIERS = [
@@ -40,14 +45,33 @@ SUPPLIERS = [
     ("КФХ «Рассвет» Ошмянский", "190345678", "Д-16/2026", "Ошмянский", "farm", "3,65", "3,15", "1,05"),
     ("УП «Молоко-Плюс»", "190456789", "Д-17/2026", "Сморгонский", "private", "3,50", "3,00", "0,95"),
     ("КФХ «Нива» Ивьевский", "190567890", "Д-18/2026", "Ивьевский", "farm", "3,70", "3,20", "1,08"),
+    ("СПК «Молодечненский»", "190678901", "Д-19/2026", "Молодечненский", "farm", "3,58", "3,08", "1,00"),
+    ("ОАО «Вилейка-Агро»", "190789012", "Д-20/2026", "Вилейский", "farm", "3,62", "3,12", "1,03"),
+    ("КФХ «Луговое»", "190890123", "Д-21/2026", "Сморгонский", "private", "3,52", "3,02", "0,96"),
+    ("КФХ «Бережок»", "190901234", "Д-22/2026", "Ошмянский", "farm", "3,66", "3,16", "1,06"),
+    ("УП «Сморгонь-Молоко»", "190012345", "Д-23/2026", "Сморгонский", "farm", "3,60", "3,10", "1,01"),
+    ("КФХ «Полесское»", "190135792", "Д-24/2026", "Ивьевский", "farm", "3,57", "3,07", "0,99"),
+    ("ОАО «Залесье»", "190246813", "Д-25/2026", "Молодечненский", "farm", "3,64", "3,14", "1,04"),
 ]
 
+DRIVERS = ["Ковальчук А. И.", "Петров С. М.", "Борисов Д. А.", "Савчук В. П.", "Мороз И. В.",
+           "Лебедев К. О.", "Гриневич О. Н.", "Козлов Р. Е.", "Шевчук П. А.", "Данилов М. Ю."]
+MACHINES = ["А123ВЕ-7", "В456ОР-7", "Е789КХ-7", "К321МН-7", "М654ТР-7", "Н987УС-7", "О147АВ-7",
+            "Р258ВС-7", "Т369ЕК-7", "У741МН-7", "Х852ОР-7", "С963ТХ-7", "В174ММ-7", "К285НН-7"]
 PRODUCTS = [
-    ("Молоко пастеризованное 3,2%", 12000, "Линия №1"),
-    ("Молоко пастеризованное 2,5%", 9000, "Линия №1"),
-    ("Кефир 2,5%", 6000, "Линия №2"),
-    ("Сметана 15%", 3500, "Линия №2"),
-    ("Творог 5%", 4200, "Линия №3"),
+    ("Молоко пастеризованное 3,2%", "Линия №1"),
+    ("Молоко пастеризованное 2,5%", "Линия №1"),
+    ("Кефир 2,5%", "Линия №2"),
+    ("Сметана 15%", "Линия №2"),
+    ("Творог 5%", "Линия №3"),
+]
+DISCREPANCY_REASONS = [
+    ("quantity", "Недолив по сравнению с ТТН"),
+    ("quantity", "Расхождение веса при повторном взвешивании"),
+    ("quality", "Кислотность выше нормы"),
+    ("quality", "Соматические клетки выше нормы"),
+    ("quality", "Посторонний запах"),
+    ("quality", "Сниженная плотность"),
 ]
 
 
@@ -55,119 +79,146 @@ def d(value: str) -> Decimal:
     return Decimal(value.replace(",", "."))
 
 
+def grade_for(fat: Decimal, acidity: Decimal, density: Decimal, somatic: int) -> str:
+    if fat >= Decimal("3.6") and acidity <= Decimal("18") and density >= Decimal("1028") and somatic <= 500:
+        return "1"
+    if fat >= Decimal("3.4") and acidity <= Decimal("20") and density >= Decimal("1027") and somatic <= 1000:
+        return "2"
+    return "3"
+
+
 async def main() -> None:
     async with session_scope() as db:
         existing = await db.scalar(select(func.count()).select_from(Supplier))
         if existing:
-            print(f"Демо-данные уже есть (поставщиков: {existing}) — пропускаю.")
+            print(f"Данные уже есть (поставщиков: {existing}) — пропускаю.")
             return
 
-        # ---------- пользователи ----------
+        # ---------- пользователи с реальными именами ----------
         users: dict[str, User] = {}
-        admin = await db.scalar(select(User).where(User.login == "admin"))
-        if admin is None:
-            admin = User(login="admin", full_name="Администратор", role=UserRole.admin,
-                         password_hash=hash_password("admin123"), is_active=True)
-            db.add(admin)
-            await db.flush()
-        users["admin"] = admin
-        created_users = []
-        for login, name, role, password in DEMO_USERS:
+        for login, full_name, role, password in USERS:
             user = await db.scalar(select(User).where(User.login == login))
             if user is None:
-                user = User(login=login, full_name=name, role=role,
+                user = User(login=login, full_name=full_name, role=role,
                             password_hash=hash_password(password), is_active=True)
                 db.add(user)
-                await db.flush()
-                created_users.append((login, password))
+            else:
+                user.full_name = full_name
+            await db.flush()
             users[login] = user
 
         # ---------- поставщики ----------
-        suppliers = []
+        suppliers: list[Supplier] = []
         for name, unp, contract, region, kind, fat, protein, price in SUPPLIERS:
             supplier = Supplier(
-                name=name, unp=unp, contract_number=contract, contract_date=date.today() - timedelta(days=40),
-                region=region, supplier_type=kind, base_fat_percent=d(fat), base_protein_percent=d(protein),
-                base_price_per_kg=d(price), is_active=True,
+                name=name, unp=unp, contract_number=contract,
+                contract_date=date.today() - timedelta(days=RND.randint(60, 200)),
+                region=region, supplier_type=kind, base_fat_percent=d(fat),
+                base_protein_percent=d(protein), base_price_per_kg=d(price), is_active=True,
                 grade_prices={"1": str(d(price)), "2": str(d(price) - Decimal("0.08")),
                               "3": str(d(price) - Decimal("0.15"))},
                 surcharge_rates={"cooling": "0.03", "population": "0.05"},
-                contacts={"phone": "+375 29 000-00-0" + str(len(suppliers) + 1)},
+                contacts={"phone": "+375 29 " + f"{RND.randint(100,999)}-{RND.randint(10,99)}-{RND.randint(10,99)}"},
             )
             db.add(supplier)
             suppliers.append(supplier)
         await db.flush()
 
-        # ---------- смены ----------
-        base_day = date.today()
-        shifts = []
-        for day_offset in range(5, 0, -1):
-            day = base_day - timedelta(days=day_offset)
-            opened = datetime.combine(day, time(6, 0), tzinfo=timezone.utc)
-            closed = datetime.combine(day, time(18, 0), tzinfo=timezone.utc)
-            shift = Shift(opened_at=opened, closed_at=closed, opened_by=users["receiver"].id,
-                          closed_by=users["receiver"].id, is_open=False, note="Смена приёмки")
-            db.add(shift)
-            shifts.append(shift)
-        today_shift = Shift(opened_at=datetime.combine(base_day, time(6, 0), tzinfo=timezone.utc),
-                            opened_by=users["receiver"].id, is_open=True, note="Текущая смена")
-        db.add(today_shift)
+        # ---------- смены за 30 дней + текущая ----------
+        for day_offset in range(30, 0, -1):
+            day = date.today() - timedelta(days=day_offset)
+            db.add(Shift(
+                opened_at=datetime.combine(day, time(6, 0), tzinfo=settings.tz),
+                closed_at=datetime.combine(day, time(18, 0), tzinfo=settings.tz),
+                opened_by=users["receiver"].id, closed_by=users["receiver"].id,
+                is_open=False, note="Смена приёмки",
+            ))
+        db.add(Shift(
+            opened_at=datetime.combine(date.today(), time(6, 0), tzinfo=settings.tz),
+            opened_by=users["receiver"].id, is_open=True, note="Текущая смена",
+        ))
+
+        # ---------- партии за 60 дней ----------
+        batches: list[RawBatch] = []
+        today = date.today()
+        counter = 0
+        for day_offset in range(59, -1, -1):
+            day = today - timedelta(days=day_offset)
+            count = 2 + (1 if RND.random() < 0.55 else 0) + (1 if day.weekday() < 5 and RND.random() < 0.25 else 0)
+            for k in range(count):
+                counter += 1
+                supplier = RND.choice(suppliers)
+                hour = RND.choice([6, 7, 8, 9, 10, 11, 13, 14, 15, 16])
+                arrival = datetime.combine(day, time(hour, RND.randint(0, 55)), tzinfo=settings.tz)
+                physical = d(str(RND.randrange(4200, 9200, 20)))
+                fat = d(f"{RND.randint(34, 43) / 10:.1f}")
+                protein = d(f"{RND.randint(285, 335) / 100:.2f}")
+                acidity = d(f"{RND.randint(156, 205) / 10:.1f}")
+                density = d(str(RND.randint(1026, 1033)))
+                somatic = RND.randint(160, 780)
+                grade = grade_for(fat, acidity, density, somatic)
+
+                if day_offset == 0 and k >= count - 2:
+                    status = BatchStatus.lab_control
+                elif day_offset == 1 and k == 0:
+                    status = BatchStatus.lab_control
+                elif grade == "3" or RND.random() < 0.04:
+                    status = BatchStatus.accepted_with_discrepancy
+                else:
+                    status = BatchStatus.accepted
+
+                credited = (physical * fat / supplier.base_fat_percent).quantize(Decimal("0.01"))
+                batch = RawBatch(
+                    supplier_id=supplier.id, batch_no=f"СМ-{day.year}-{counter:04d}",
+                    external_id=f"TTN-{counter:05d}", external_system="1c",
+                    arrival_datetime=arrival, machine_number=RND.choice(MACHINES),
+                    driver_name=RND.choice(DRIVERS), declared_weight_kg=physical,
+                    physical_weight_kg=physical, weight_source="manual",
+                    fat_percent=fat, protein_percent=protein, density=density,
+                    acidity=acidity, temperature=d(f"{RND.randint(3, 6)}.0"),
+                    purity_group=1 if RND.random() < 0.8 else 2, somatic_cells=somatic,
+                    kmafanm=RND.randint(20, 90), organoleptic="чистый, без посторонних запахов",
+                    quality_recorded_at=arrival + timedelta(minutes=RND.randint(20, 70)),
+                    grade=grade, credited_weight_kg=credited,
+                    fat_kg=(credited * fat / 100).quantize(Decimal("0.01")),
+                    protein_kg=(credited * protein / 100).quantize(Decimal("0.01")),
+                    status=status, is_cooled=True, is_delivered=True,
+                    created_by=users["receiver"].id,
+                )
+                db.add(batch)
+                batches.append(batch)
         await db.flush()
 
-        # ---------- партии, качество, акты, квитанции ----------
-        batches = []
-        for index in range(6):
-            supplier = suppliers[index % len(suppliers)]
-            day = base_day - timedelta(days=min(index, 4))
-            arrival = datetime.combine(day, time(7, 30 + (index % 4) * 7), tzinfo=timezone.utc)
-            physical = d(str(6200 + index * 380))
-            fat = d(f"3.{5 + index % 4}") if index < 4 else d("3.4")
-            protein = d(f"3.{0 + index % 3}")
-            credited = (physical * fat / supplier.base_fat_percent).quantize(Decimal("0.01"))
-            grade = "1" if fat >= Decimal("3.6") and index % 3 != 1 else "2"
-            status = (BatchStatus.accepted if index < 4 else
-                      BatchStatus.accepted_with_discrepancy if index == 4 else BatchStatus.lab_control)
-            batch = RawBatch(
-                supplier_id=supplier.id, batch_no=f"СМ-{base_day.year}-{1001 + index}",
-                arrival_datetime=arrival, machine_number=f"А{100 + index * 7}ВЕ-7",
-                driver_name=f"Водитель {index + 1}", declared_weight_kg=physical,
-                physical_weight_kg=physical, weight_source="manual",
-                fat_percent=fat, protein_percent=protein, density=d("1028"),
-                acidity=d("17"), temperature=d("4"), purity_group=1,
-                somatic_cells=280, kmafanm=45, organoleptic="чистый, без посторонних запахов",
-                quality_recorded_at=arrival + timedelta(minutes=40), grade=grade,
-                credited_weight_kg=credited, fat_kg=(credited * fat / 100).quantize(Decimal("0.01")),
-                protein_kg=(credited * protein / 100).quantize(Decimal("0.01")),
-                status=status, is_cooled=True, is_delivered=True,
-                created_by=users["receiver"].id,
-            )
-            db.add(batch)
-            batches.append(batch)
-        await db.flush()
-
+        # ---------- показатели качества ----------
         for batch in batches:
-            for name, value, unit in [
+            now = batch.quality_recorded_at or datetime.now(settings.tz)
+            items = [
                 ("Жир", batch.fat_percent, "%"),
                 ("Белок", batch.protein_percent, "%"),
                 ("Кислотность", batch.acidity, "°Т"),
                 ("Плотность", batch.density, "кг/м³"),
-                ("Соматические клетки", Decimal("280"), "тыс/см³"),
-            ]:
+                ("Соматические клетки", Decimal(batch.somatic_cells), "тыс/см³"),
+                ("Группа чистоты", Decimal(batch.purity_group or 1), "гр."),
+            ]
+            for name, value, unit in items:
                 db.add(QualityIndicator(batch_id=batch.id, name=name, value=value, unit=unit,
-                                        recorded_at=datetime.now(timezone.utc),
-                                        recorded_by=users["lab"].id, source="lab"))
+                                        recorded_at=now, recorded_by=users["lab"].id, source="lab"))
 
-        acceptances = []
-        for index, batch in enumerate(batches[:5]):
-            supplier = suppliers[index % len(suppliers)]
+        # ---------- акты и квитанции ----------
+        accepted = [b for b in batches if b.status in (BatchStatus.accepted,
+                                                      BatchStatus.accepted_with_discrepancy)]
+        acceptances: list[Acceptance] = []
+        for index, batch in enumerate(accepted, start=1):
+            supplier = next(s for s in suppliers if s.id == batch.supplier_id)
             price = supplier.base_price_per_kg
             amount = (batch.credited_weight_kg * price).quantize(Decimal("0.01"))
             surcharge = (amount * Decimal("0.03")).quantize(Decimal("0.01"))
+            confirmed = batch.arrival_datetime < datetime.now(settings.tz) - timedelta(hours=3)
             acceptance = Acceptance(
-                doc_number=f"АП-{base_day.year}-{2001 + index}", batch_id=batch.id,
+                doc_number=f"АП-{batch.arrival_datetime.year}-{index:04d}", batch_id=batch.id,
                 supplier_id=supplier.id, acceptance_date=batch.arrival_datetime.date(),
                 lab_results={"fat": str(batch.fat_percent), "protein": str(batch.protein_percent),
-                             "acidity": "17", "grade": batch.grade},
+                             "acidity": str(batch.acidity), "grade": batch.grade},
                 grade=batch.grade, physical_weight_kg=batch.physical_weight_kg,
                 credited_weight_kg=batch.credited_weight_kg, fat_kg=batch.fat_kg,
                 protein_kg=batch.protein_kg, price_per_kg=price, base_amount=amount,
@@ -175,109 +226,220 @@ async def main() -> None:
                 manual_adjustment=Decimal("0"), total_amount=amount + surcharge,
                 calculation_details={"base_fat": str(supplier.base_fat_percent),
                                      "formula": "зачёт = физический вес × жир / базовый жир"},
-                is_confirmed=True, confirmed_by=users["economist"].id,
-                confirmed_at=datetime.now(timezone.utc), created_by=users["economist"].id,
+                is_confirmed=confirmed, confirmed_by=users["economist"].id if confirmed else None,
+                confirmed_at=batch.arrival_datetime + timedelta(minutes=90) if confirmed else None,
+                created_by=users["economist"].id,
             )
             db.add(acceptance)
             acceptances.append(acceptance)
         await db.flush()
 
-        for index, acceptance in enumerate(acceptances):
-            db.add(Receipt(number=f"КВ-{base_day.year}-{3001 + index}",
+        for index, acceptance in enumerate(acceptances, start=1):
+            db.add(Receipt(number=f"КВ-{acceptance.acceptance_date.year}-{index:04d}",
                            receipt_date=acceptance.acceptance_date,
                            batch_id=acceptance.batch_id, supplier_id=acceptance.supplier_id,
                            acceptance_id=acceptance.id, amount=acceptance.total_amount))
 
-        # ---------- взаиморасчёты ----------
-        for index, supplier in enumerate(suppliers):
-            for period_index in range(2):
-                month = (base_day.replace(day=1) - timedelta(days=1 + 30 * period_index))
-                period = month.strftime("%Y-%m")
-                accrued = d(str(18000 + index * 2500 + period_index * 3000))
-                paid = (accrued - d(str(2500 + index * 400))).quantize(Decimal("0.01"))
+        # ---------- взаиморасчёты по месяцам ----------
+        months = []
+        first = today.replace(day=1)
+        for back in range(0, 4):
+            year = first.year
+            month = first.month - back
+            while month <= 0:
+                month += 12
+                year -= 1
+            months.append(f"{year}-{month:02d}")
+        for period in months:
+            for supplier in suppliers:
+                month_sum = sum((a.total_amount for a in acceptances
+                                 if a.supplier_id == supplier.id
+                                 and a.acceptance_date.strftime("%Y-%m") == period), Decimal("0"))
+                accrued = (month_sum + Decimal(RND.randrange(0, 15000, 500))).quantize(Decimal("0.01"))
+                if accrued == 0:
+                    continue
+                if period == months[0]:
+                    paid = (accrued * Decimal("0.45")).quantize(Decimal("0.01"))
+                else:
+                    paid = (accrued * Decimal(RND.choice(["1.0", "1.0", "0.9", "0.75"]))).quantize(Decimal("0.01"))
                 db.add(Settlement(
                     supplier_id=supplier.id, period=period,
-                    payment_date=base_day - timedelta(days=5 + index),
-                    doc_number=f"ПЛ-{period}-{index + 1}", accrued_amount=accrued,
-                    paid_amount=paid, debt_amount=accrued - paid, note="Оплата по договору",
-                    created_by=users["accountant"].id,
+                    payment_date=datetime.strptime(period + "-25", "%Y-%m-%d").date(),
+                    doc_number=f"ПЛ-{period}-{suppliers.index(supplier) + 1:02d}",
+                    accrued_amount=accrued, paid_amount=paid,
+                    debt_amount=(accrued - paid).quantize(Decimal("0.01")),
+                    note="Оплата по договору", created_by=users["accountant"].id,
                 ))
 
         # ---------- расхождения ----------
-        reasons = [
-            ("quantity", "Недолив по сравнению с ТТН", "4100", "4020", "open"),
-            ("quality", "Кислотность выше нормы", "18", "21", "closed"),
-            ("quality", "Соматические клетки выше нормы", "280", "420", "open"),
-            ("quantity", "Расхождение веса при повторном взвешивании", "5600", "5520", "closed"),
-            ("quality", "Посторонний запах", "чистый", "кислый", "open"),
-        ]
-        for index, (kind, reason, declared, actual, status) in enumerate(reasons):
+        pick = RND.sample(batches, 16)
+        for index, batch in enumerate(pick, start=1):
+            kind, reason = RND.choice(DISCREPANCY_REASONS)
+            closed = RND.random() < 0.6
             db.add(DiscrepancyAct(
-                act_number=f"РАС-{base_day.year}-{4001 + index}",
-                batch_id=batches[index].id, kind=kind, reason=reason,
-                declared_value=declared, actual_value=actual,
-                decision="Снижена цена на 5%" if status == "closed" else None,
-                penalty_amount=d("150.00") if status == "closed" else Decimal("0"),
-                penalty_reason="По условиям договора" if status == "closed" else None,
-                status=status,
-                resolved_at=datetime.now(timezone.utc) if status == "closed" else None,
+                act_number=f"РАС-{batch.arrival_datetime.year}-{index:04d}", batch_id=batch.id,
+                kind=kind, reason=reason,
+                declared_value=str(batch.physical_weight_kg) if kind == "quantity" else "по ТТН",
+                actual_value=str(batch.physical_weight_kg - Decimal("40")) if kind == "quantity" else "по анализу",
+                decision="Снижена цена на 5%" if closed else None,
+                penalty_amount=Decimal(str(RND.choice([0, 120, 150, 200]))) if closed else Decimal("0"),
+                penalty_reason="По условиям договора" if closed else None,
+                status="closed" if closed else "open",
+                resolved_at=batch.arrival_datetime + timedelta(days=2) if closed else None,
                 created_by=users["receiver"].id,
             ))
 
         # ---------- продукция и прослеживаемость ----------
-        products = []
-        for index, (name, quantity, line) in enumerate(PRODUCTS):
+        products: list[ProductBatch] = []
+        for index in range(1, 21):
+            name, line = RND.choice(PRODUCTS)
+            day = today - timedelta(days=RND.randint(0, 20))
             product = ProductBatch(
-                batch_number=f"ПР-{base_day.year}-{5001 + index}", product_name=name,
-                production_date=base_day - timedelta(days=index % 3), line=line,
-                quantity_kg=d(str(quantity)), extra={"fat": "3.2" if index == 0 else "2.5"},
+                batch_number=f"ПР-{today.year}-{index:04d}", product_name=name,
+                production_date=day, line=line, quantity_kg=d(str(RND.randrange(1500, 12000, 100))),
+                extra={"fat": "3.2" if "3,2" in name else "2.5"},
             )
             db.add(product)
             products.append(product)
         await db.flush()
         for product in products:
-            for batch in batches[:3]:
+            candidates = [b for b in accepted if b.arrival_datetime.date() <= product.production_date]
+            for batch in RND.sample(candidates[-30:] or accepted[-10:], min(3, len(candidates[-30:] or accepted[-10:]))):
                 db.add(RawBatchProductBatch(raw_batch_id=batch.id, product_batch_id=product.id))
 
-        # ---------- планы приёмки ----------
-        for index, supplier in enumerate(suppliers):
-            db.add(IntakePlan(plan_date=base_day + timedelta(days=1), supplier_id=supplier.id,
-                              planned_weight_kg=d(str(5000 + index * 500)),
-                              note="План на завтра", created_by=users["economist"].id))
+        # ---------- планы приёмки на 7 дней ----------
+        for offset in range(1, 8):
+            day = today + timedelta(days=offset)
+            for supplier in RND.sample(suppliers, 6):
+                db.add(IntakePlan(plan_date=day, supplier_id=supplier.id,
+                                  planned_weight_kg=d(str(RND.randrange(3000, 8000, 500))),
+                                  note="План поставки", created_by=users["economist"].id))
 
         # ---------- интеграции ----------
-        for index, system in enumerate(["1c", "counters", "lab", "warehouse", "1c"]):
+        for index in range(40):
+            batch = RND.choice(batches)
+            system = RND.choice(["1c", "counters", "lab", "warehouse"])
+            status = RND.choice(["ok", "ok", "ok", "ok", "skipped", "error"])
             db.add(IntegrationLog(
                 system=system, direction="out", operation="sync_batch",
-                entity_type="raw_batch", entity_id=str(batches[index].id),
-                status="ok" if index != 3 else "skipped",
-                request_payload={"batch_no": batches[index].batch_no},
-                response_payload={"result": "accepted"} if index != 3 else {"reason": "нет адреса"},
-                idempotency_key=f"demo-{system}-{index}", attempt_count=1,
-                processed_at=datetime.now(timezone.utc),
+                entity_type="raw_batch", entity_id=str(batch.id), status=status,
+                request_payload={"batch_no": batch.batch_no},
+                response_payload={"result": "accepted"} if status == "ok" else {"reason": "нет адреса"},
+                error="timeout" if status == "error" else None,
+                idempotency_key=f"sync-{system}-{batch.id}", attempt_count=1,
+                processed_at=batch.arrival_datetime + timedelta(minutes=RND.randint(5, 40)),
             ))
 
-        # ---------- уведомления ----------
-        for index, (event, subject) in enumerate([
+        # ---------- уведомления-лента ----------
+        subjects = [
             ("discrepancies", "Новое расхождение по партии"),
-            ("debts", "Задолженность поставщика"),
+            ("debts", "Задолженность поставщика выше нормы"),
             ("quality", "Показатели качества ниже нормы"),
             ("requests", "Новая заявка на доступ"),
-            ("stuck", "Партия долго в лаборатории"),
-        ]):
-            db.add(NotificationFeed(user_id=users["admin"].id, event=event, subject=subject,
-                                    body="Демонстрационное уведомление для проверки журнала."))
+            ("stuck", "Партия долго находится в лаборатории"),
+            ("returns", "Оформлен возврат партии"),
+        ]
+        for index in range(24):
+            event, subject = subjects[index % len(subjects)]
+            db.add(NotificationFeed(user_id=RND.choice([users["admin"].id, users["manager"].id]),
+                                    event=event, subject=subject,
+                                    body=f"Событие от {(today - timedelta(days=index % 14)).strftime('%d.%m.%Y')}."))
+
+        # ---------- заявки ----------
+        requests = [
+            ("Анна Ковалёва", "Приёмщик сырья", "a.kovaleva@example.by", "+375 29 123-45-67", "receiver",
+             "Смена №2, направлена начальником участка", "pending", None),
+            ("Сергей Жук", "Лаборант", "s.zhuk@example.by", "+375 33 765-43-21", "lab",
+             "Требуется доступ к журналу лаборатории", "pending", None),
+            ("Марина Лис", "Бухгалтер", "m.lis@example.by", "+375 44 111-22-33", "accountant",
+             "Замена на период отпуска", "approved", "Доступ выдан, учётная запись создана"),
+            ("Павел Дорош", "Экономист", "p.dorosh@example.by", "+375 29 555-44-33", "economist",
+             "Новый сотрудник планово-экономического отдела", "approved", "Доступ выдан"),
+            ("Ирина Волк", "Руководитель", "i.volk@example.by", "+375 33 222-11-00", "manager",
+             "Просмотр отчётов и аналитики", "rejected", "Не указано обоснование"),
+            ("Дмитрий Кот", "Приёмщик сырья", "d.kot@example.by", "+375 44 777-66-55", "receiver",
+             "Прошу доступ к приёмке", "pending", None),
+        ]
+        for name, position, email, phone, role, note, status, comment in requests:
+            db.add(RegistrationRequest(
+                full_name=name, position=position, email=email, phone=phone,
+                desired_role=role, note=note, status=status, admin_comment=comment,
+                processed_at=datetime.now(settings.tz) if status != "pending" else None,
+                processed_by=users["admin"].id if status != "pending" else None,
+            ))
+
+        # ---------- аудит ----------
+        actions = [
+            ("batch.create", "raw_batches"), ("quality.record", "raw_batches"),
+            ("acceptance.confirm", "acceptances"), ("receipt.create", "receipts"),
+            ("settlement.create", "settlements"), ("user.login", "users"),
+            ("role.permissions", "role_permissions"), ("supplier.update", "suppliers"),
+        ]
+        for index in range(60):
+            action, entity = RND.choice(actions)
+            actor = RND.choice([users["admin"], users["receiver"], users["lab"],
+                                users["economist"], users["accountant"]])
+            when = datetime.now(settings.tz) - timedelta(days=RND.randint(0, 45), hours=RND.randint(0, 20))
+            db.add(AuditLog(
+                user_id=actor.id, user_login=actor.login, action=action, entity_type=entity,
+                entity_id=str(RND.randint(1, 100)), old_value={}, new_value={"status": "ok"},
+                ip_address=f"192.168.1.{RND.randint(10, 60)}", created_at=when,
+            ))
+
+        # ---------- входы и сессии ----------
+        for index in range(60):
+            login = RND.choice([u.login for u in users.values()])
+            success = RND.random() > 0.06
+            db.add(LoginEvent(
+                login=login, user_id=users[login].id if success else None, success=success,
+                ip_address=f"192.168.1.{RND.randint(10, 60)}",
+                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131",
+                created_at=datetime.now(settings.tz) - timedelta(days=RND.randint(0, 40), hours=RND.randint(0, 23)),
+            ))
+        for index, user in enumerate(list(users.values()) * 3):
+            expired = index % 4 == 0
+            db.add(UserSession(
+                jti=f"session-{user.login}-{index:03d}", user_id=user.id,
+                ip_address=f"192.168.1.{RND.randint(10, 60)}",
+                user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                expires_at=datetime.now(settings.tz) + timedelta(days=RND.randint(1, 14)),
+                revoked_at=datetime.now(settings.tz) if expired else None,
+                revoked_by=users["admin"].id if expired else None,
+            ))
+
+        # ---------- личные уведомления ----------
+        db.add(UserNotification(user_id=users["admin"].id, email="molochkasmp@mail.ru",
+                                events={"discrepancies": True, "returns": True, "debts": True},
+                                digest_minutes=15, is_active=True))
+        db.add(UserNotification(user_id=users["receiver"].id, telegram_chat_id="8564210010",
+                                events={"discrepancies": True, "quality": True},
+                                digest_minutes=0, is_active=True))
+        db.add(UserNotification(user_id=users["economist"].id, email="economist@example.by",
+                                events={"discrepancies": True, "debts": True, "stuck": True},
+                                digest_minutes=60, is_active=True))
+        db.add(UserNotification(user_id=users["accountant"].id, email="accountant@example.by",
+                                events={"debts": True, "returns": True},
+                                digest_minutes=60, is_active=True))
+
+        # ---------- черновики и сбросы пароля ----------
+        for key in ("receiver-draft-1", "receiver-draft-2"):
+            db.add(BatchDraft(user_id=users["receiver"].id, draft_key=key,
+                              payload={"supplier_id": suppliers[0].id, "weight": 5200}))
+        for user in (users["admin"], users["receiver"]):
+            db.add(PasswordReset(user_id=user.id, token_hash=f"{user.id:064d}",
+                                 expires_at=datetime.now(settings.tz) - timedelta(days=2),
+                                 used_at=datetime.now(settings.tz) - timedelta(days=2, hours=1)))
 
         await db.flush()
 
-    print("Демо-данные добавлены:")
-    print("  поставщиков: 5, партий: 6, качество: 30 показателей, актов: 5, квитанций: 5")
-    print("  взаиморасчётов: 10, расхождений: 5, смен: 6, продукции: 5, планов: 5")
-    print("  интеграций: 5, уведомлений: 5")
-    if created_users:
-        print("Созданы пользователи:")
-        for login, password in created_users:
-            print(f"  {login} / {password}")
+    print("Данные добавлены:")
+    print(f"  поставщиков: {len(SUPPLIERS)}, партий: {len(batches)}, показателей: {len(batches) * 6}")
+    print(f"  актов: {len(acceptances)}, квитанций: {len(acceptances)}")
+    print("  взаиморасчёты: 4 месяца, продукция: 20, планы: 42, уведомления: 24")
+    print("  заявки: 6, аудит: 60, входы: 60, сессии: 18, интеграции: 40")
+    print("  Пользователи (логин / пароль):")
+    for login, _, _, password in USERS:
+        print(f"    {login:10} {password}")
 
 
 if __name__ == "__main__":
